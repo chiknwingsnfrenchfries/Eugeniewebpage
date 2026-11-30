@@ -50,9 +50,23 @@ body.ads { margin: 0; }
 .ads-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ads .ads-pill-sm { min-height: 44px; padding: 0 12px; font-size: 13px; }
 .ads-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
-.ads-brand { display: flex; flex-direction: column; gap: 2px; }
-.ads-logo { font-family: var(--a-serif); font-size: 24px; font-style: italic; font-weight: 500; line-height: 1; }
+.ads-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ads .ads-brand-agency { width: auto; height: 38px; flex: none; }
+.ads-brand-sep { width: 1px; align-self: stretch; margin: 2px 0; background: var(--a-line); flex: none; }
+.ads-brand-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ads-logo { font-family: var(--a-serif); font-size: 24px; font-style: italic; font-weight: 500; line-height: 1; white-space: nowrap; }
 .ads-brand-line { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--a-muted); }
+/* Small phones: logo + name + phone button must fit on one row */
+@media (max-width: 419px) {
+  .ads-brand { gap: 10px; }
+  .ads .ads-brand-agency { height: 34px; }
+  .ads-logo { font-size: 21px; }
+  .ads-brand-line { font-size: 9px; letter-spacing: 0.08em; }
+  .ads-header .ads-pill { gap: 6px; padding: 0 12px; font-size: 13px; }
+}
+@media (max-width: 359px) {
+  .ads-brand-line { display: none; }
+}
 .ads .ads-pill {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
   border: 1px solid var(--a-link); border-radius: 999px; text-decoration: none;
@@ -223,6 +237,8 @@ body.ads { margin: 0; }
   .ads-form, .ads-closing, .ads-thanks-inline { margin-left: 0; margin-right: 0; }
   .ads-h1 { font-size: 52px; }
   .ads-header-inner { padding-top: 22px; padding-bottom: 22px; }
+  .ads .ads-brand-agency { height: 48px; }
+  .ads-brand { gap: 16px; }
 }
 
 /* Desktop (1024px+): the form sits beside the hero, and the sections below
