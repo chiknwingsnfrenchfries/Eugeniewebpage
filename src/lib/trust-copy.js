@@ -7,7 +7,7 @@
 // Profile reviews. Until then this opens a Google search for her reviews.
 export const GOOGLE_REVIEWS_URL = 'https://www.google.com/search?q=eugenie+do+remax+platine+reviews'
 
-export const RATING = { value: '5,0', valueEn: '5.0', count: 5 }
+export const RATING = { value: '5,0', valueEn: '5.0', count: 8 } // Google Business Profile, 2026-11-30
 
 export const trust = {
   brokerLine: {
