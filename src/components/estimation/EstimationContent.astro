@@ -20,7 +20,7 @@ const isAds = variant === 'ads'
 const t = (o) => tr(o, lang)
 const f = est.form
 const [qOpen, qClose] = quoteMarks(lang)
-const featured = featuredReview(lang)
+const featured = featuredReview()
 const receiveItems = est.receive.items.filter((i) => SHOW_MARKET_ITEMS || !i.market)
 const msgs = { required: t(f.required), invalidEmail: t(f.invalidEmail), invalidPhone: t(f.invalidPhone), sending: t(f.sending), submit: t(f.submit) }
 const privacyHref = PRIVACY_URL[lang]
@@ -162,7 +162,7 @@ const faqSchema = {
 
     {/* Desktop only: a short review beside the form (the full reviews are further down) */}
     <figure class="ads-feature" aria-hidden="true">
-      <blockquote lang={featured.lang}>{qOpen}{featured.short}{qClose}</blockquote>
+      <blockquote>{qOpen}{t(featured.short)}{qClose}</blockquote>
       <figcaption>{t(featured.caption)}</figcaption>
     </figure>
   </div>
@@ -213,7 +213,7 @@ const faqSchema = {
         {trust.reviews.items.map((r) => (
           <figure class="ads-review">
             <span class="ads-stars-text" role="img" aria-label={t(trust.starsLabel)}>★★★★★</span>
-            <blockquote lang={r.lang}>{qOpen}{r.quote}{qClose}</blockquote>
+            <blockquote>{qOpen}{t(r.quote)}{qClose}</blockquote>
             <figcaption>{t(r.caption)}</figcaption>
           </figure>
         ))}

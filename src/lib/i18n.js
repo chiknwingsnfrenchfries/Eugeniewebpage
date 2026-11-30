@@ -1,3 +1,5 @@
+import { GOOGLE_BUSINESS_URL } from './trust-copy.js'
+
 export const translations = {
   nav: {
     about: { en: 'About Me', fr: 'À propos' },
@@ -317,7 +319,7 @@ export const translations = {
     title1: { en: 'What clients say', fr: 'Ce que disent' },
     title2: { en: 'after working with me.', fr: 'mes clients.' },
     seeMore: { en: 'See more reviews on Google →', fr: "Voir plus d'avis sur Google →" },
-    googleUrl: 'https://www.google.com/search?q=eugenie+do+remax+platine+reviews',
+    googleUrl: GOOGLE_BUSINESS_URL,
   },
   about: {
     label: { en: 'About me', fr: 'À propos de moi' },

@@ -1,3 +1,5 @@
+import { GOOGLE_BUSINESS_URL } from './trust-copy.js'
+
 // Structured data (schema.org JSON-LD) describing Eugenie as a real estate agent.
 // Search engines and AI assistants read this to answer "who / where / what languages / phone".
 export function agentSchema(lang) {
@@ -31,6 +33,10 @@ export function agentSchema(lang) {
     ],
     knowsLanguage: ['fr', 'en', 'vi'],
     parentOrganization: { '@type': 'RealEstateAgent', name: 'RE/MAX Platine' },
-    sameAs: ['https://instagram.com/eugeniedo_remax'],
+    // Google Business Profile: tells Google this site and the Maps listing are the same business.
+    // No aggregateRating here on purpose: Google ignores (and may flag) star ratings a business
+    // marks up about itself, and the reviews live on Google, not on this site.
+    hasMap: GOOGLE_BUSINESS_URL,
+    sameAs: [GOOGLE_BUSINESS_URL, 'https://instagram.com/eugeniedo_remax'],
   }
 }
