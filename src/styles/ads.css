@@ -257,6 +257,7 @@ body.ads { margin: 0; }
   .ads-form-wrap { grid-column: 2; grid-row: 1 / span 3; padding: 0; }
 
   .ads .ads-hero-agency { display: block; align-self: flex-start; width: auto; height: 96px; margin-bottom: 14px; }
+  .ads .ads-brand-agency { display: none; } /* desktop: the large logo in the hero replaces it */
 
   /* Shorter form: email + phone side by side, checks on one line, tighter gaps */
   .ads-form { gap: 12px; padding: 26px 26px 22px; }
