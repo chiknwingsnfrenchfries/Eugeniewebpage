@@ -13,14 +13,13 @@ import '@fontsource/dm-sans/latin-500.css'
 import '@fontsource/dm-sans/latin-600.css'
 import '../../styles/ads.css'
 import { est, tr, PHONE_TEL, PHONE_SHORT, PRIVACY_URL, SHOW_MARKET_ITEMS } from '../../lib/estimation-copy.js'
-import { trust, GOOGLE_REVIEWS_URL, quoteMarks, featuredReview } from '../../lib/trust-copy.js'
+import { trust, GOOGLE_REVIEWS_URL, quoteMarks } from '../../lib/trust-copy.js'
 
 const { lang = 'fr', variant = 'ads' } = Astro.props
 const isAds = variant === 'ads'
 const t = (o) => tr(o, lang)
 const f = est.form
 const [qOpen, qClose] = quoteMarks(lang)
-const featured = featuredReview()
 const receiveItems = est.receive.items.filter((i) => SHOW_MARKET_ITEMS || !i.market)
 const msgs = { required: t(f.required), invalidEmail: t(f.invalidEmail), invalidPhone: t(f.invalidPhone), sending: t(f.sending), submit: t(f.submit) }
 const privacyHref = PRIVACY_URL[lang]
@@ -42,6 +41,8 @@ const faqSchema = {
 
   <div class="ads-top">
     <section class="ads-hero ads-wrap">
+      {/* Desktop only: large agency logo above the eyebrow (phones have it in the header) */}
+      <img class="ads-hero-agency" src="/assets/remax-platine.png" alt="RE/MAX Platine" width="336" height="200" />
       <div class="ads-hero-top">
         <p class="ads-eyebrow">{t(est.eyebrow)}</p>
         {!isAds && (
@@ -159,12 +160,6 @@ const faqSchema = {
         </div>
       ))}
     </section>
-
-    {/* Desktop only: a short review beside the form (the full reviews are further down) */}
-    <figure class="ads-feature" aria-hidden="true">
-      <blockquote>{qOpen}{t(featured.short)}{qClose}</blockquote>
-      <figcaption>{t(featured.caption)}</figcaption>
-    </figure>
   </div>
 
   <section class="ads-section ads-s-receive">

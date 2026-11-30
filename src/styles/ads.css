@@ -215,9 +215,9 @@ body.ads { margin: 0; }
 .ads-thanks-h1 { font-size: 36px; line-height: 1.05; }
 .ads-hurry { font-size: 14px; font-weight: 600; }
 
-/* Phones/tablets: the desktop-only review beside the form is hidden;
+/* Phones/tablets: the large hero logo is hidden (it is in the header);
    email + phone stay stacked (the wrapper just passes its gap through). */
-.ads-feature { display: none; }
+.ads .ads-hero-agency { display: none; }
 .ads-row-desk { display: flex; flex-direction: column; gap: 14px; }
 .ads-h1 { text-wrap: balance; }
 
@@ -241,7 +241,7 @@ body.ads { margin: 0; }
   /* Side padding only: the shorthand would also zero the header's top/bottom padding */
   .ads-header .ads-wrap, .ads-footer .ads-wrap { max-width: 1100px; padding-left: 32px; padding-right: 32px; }
 
-  /* Top: left column = hero, proof tiles, featured review; right = form */
+  /* Top: left column = RE/MAX logo + hero, proof tiles; right = form */
   .ads-top {
     display: grid; grid-template-columns: minmax(0, 1fr) 460px; column-gap: 56px; row-gap: 16px;
     grid-template-rows: auto auto 1fr;
@@ -250,20 +250,13 @@ body.ads { margin: 0; }
   .ads-top .ads-wrap { max-width: none; padding: 0; }
   .ads-hero { grid-column: 1; grid-row: 1; padding: 8px 0 0; gap: 14px; }
   .ads-proof { grid-column: 1; grid-row: 2; padding: 0; }
-  .ads-feature { grid-column: 1; grid-row: 3; }
   .ads-h1 { font-size: 48px; }
   .ads-tile { padding: 10px 8px; }
   .ads-tile-big { font-size: 22px; }
   .ads-tile-big.ads-tile-long { font-size: 17px; }
   .ads-form-wrap { grid-column: 2; grid-row: 1 / span 3; padding: 0; }
 
-  .ads-feature {
-    display: flex; flex-direction: column; gap: 8px; margin: 0;
-    background: var(--a-card); border-radius: 14px; padding: 16px 20px;
-    border-left: 3px solid var(--a-primary);
-  }
-  .ads-feature blockquote { font-family: var(--a-serif); font-size: 18px; font-style: italic; font-weight: 500; line-height: 1.35; }
-  .ads-feature figcaption { font-size: 12px; color: var(--a-muted); }
+  .ads .ads-hero-agency { display: block; align-self: flex-start; width: auto; height: 96px; margin-bottom: 14px; }
 
   /* Shorter form: email + phone side by side, checks on one line, tighter gaps */
   .ads-form { gap: 12px; padding: 26px 26px 22px; }
