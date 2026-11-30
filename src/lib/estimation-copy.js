@@ -23,7 +23,7 @@ export const est = {
       fr: "Combien vaut votre maison aujourd'hui? Estimation gratuite de la valeur marchande, préparée par Eugenie Do, courtière immobilière résidentielle chez RE/MAX Platine. Réponse en 24 h, sans engagement.",
     },
   },
-  headerLine: { fr: 'Courtière immobilière', en: 'Real estate broker' }, // RE/MAX Platine is the logo beside it
+  headerLine: { fr: 'Courtière immobilière résidentielle', en: 'Residential real estate broker' }, // RE/MAX Platine is the logo in the header
   eyebrow: { fr: 'Grand Montréal · Estimation gratuite', en: 'Greater Montreal · Free home valuation' },
   h1: { fr: "Combien vaut votre maison aujourd'hui?", en: 'What is your home worth today?' },
   // \u00A0 = non-breaking space: keeps "100 %" and "24 h" on one line
