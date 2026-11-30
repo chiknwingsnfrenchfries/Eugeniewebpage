@@ -103,8 +103,8 @@ const faqSchema = {
           <p class="ads-err" id={`${p}-email-err`} data-err hidden></p>
         </div>
         <div class="ads-field" data-field>
-          <label for={`${p}-phone`}>{t(f.phone)} <span class="ads-opt">{t(f.phoneOpt)}</span></label>
-          <input id={`${p}-phone`} name="phone" type="tel" autocomplete="tel" inputmode="tel" />
+          <label for={`${p}-phone`}>{t(f.phone)}</label>
+          <input id={`${p}-phone`} name="phone" type="tel" required autocomplete="tel" inputmode="tel" />
           <p class="ads-err" id={`${p}-phone-err`} data-err hidden></p>
         </div>
         </div>

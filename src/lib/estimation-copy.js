@@ -40,7 +40,6 @@ export const est = {
     lastName: { fr: 'Nom', en: 'Last name' },
     email: { fr: 'Courriel', en: 'Email' },
     phone: { fr: 'Téléphone', en: 'Phone' },
-    phoneOpt: { fr: '(facultatif)', en: '(optional)' },
     consent: {
       fr: "J'aimerais aussi recevoir les nouvelles du marché d'Eugenie (facultatif).",
       en: "I'd also like to receive Eugenie's market updates (optional).",
