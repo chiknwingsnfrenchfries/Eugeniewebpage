@@ -1,7 +1,7 @@
 // send-lead-email
 // Supabase Edge Function — triggered by the database webhook `on_lead_insert`
 // (leads table, INSERT). Sends two emails per lead:
-//   1. A notification to Eugenie (contact@eugeniedo.com)
+//   1. A notification to Eugénie (contact@eugeniedo.com)
 //   2. A confirmation to the lead, in their language (FR or EN)
 //
 // The emails depend on where the lead came from (leads.source):
@@ -19,14 +19,14 @@
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')!;
 const FROM_ADDRESS   = 'allo@mail.eugeniedo.com';
-const FROM_NAME      = 'Eugenie Do';
+const FROM_NAME      = 'Eugénie Do';
 const EUGENIE_EMAIL  = 'contact@eugeniedo.com';
 
 // Main site (eugeniedo.com) contact details used in the new emails
 const SITE_PHONE_DISPLAY = '(438) 410-2420';
 const SITE_PHONE_TEL     = '+14384102420';
-const SIGNATURE_FR = 'Eugenie Do, courtière immobilière résidentielle, RE/MAX Platine';
-const SIGNATURE_EN = 'Eugenie Do, residential real estate broker, RE/MAX Platine';
+const SIGNATURE_FR = 'Eugénie Do, courtière immobilière résidentielle, RE/MAX Platine';
+const SIGNATURE_EN = 'Eugénie Do, residential real estate broker, RE/MAX Platine';
 
 const SOURCE_ESTIMATION = 'eugeniedo.com-estimation';
 const SOURCE_CONTACT    = 'eugeniedo.com-contact';
@@ -153,13 +153,13 @@ function field(key: string, val: string): string {
 
 function siteSignature(isFr: boolean): string {
   return `<p class="p" style="margin-top:24px">${isFr ? 'À bientôt,' : 'Talk soon,'}<br/>
-        <strong>Eugenie Do</strong><br/>
+        <strong>Eugénie Do</strong><br/>
         ${isFr ? 'Courtière immobilière résidentielle' : 'Residential real estate broker'} · RE/MAX Platine<br/>
         <a href="tel:${SITE_PHONE_TEL}" style="color:#a85f4a;text-decoration:none">${SITE_PHONE_DISPLAY}</a> ·
         <a href="https://eugeniedo.com/${isFr ? 'fr' : 'en'}/" style="color:#a85f4a;text-decoration:none">eugeniedo.com</a></p>`;
 }
 
-// Attribution block shown to Eugenie (UTMs, Google Ads click ID, page)
+// Attribution block shown to Eugénie (UTMs, Google Ads click ID, page)
 function attribution(lead: Record<string, any>): string {
   const clickId = lead.gclid ? 'gclid ✓' : lead.gbraid ? 'gbraid ✓' : lead.wbraid ? 'wbraid ✓' : null;
   const FORMS: Record<string, string> = {
@@ -410,7 +410,7 @@ function buildEugenieEmail(lead: Record<string, any>): string {
 
     </div>
     <div class="footer">
-      Eugenie Do · RE/MAX Québec · quiz.eugeniedo.com
+      Eugénie Do · RE/MAX Québec · quiz.eugeniedo.com
     </div>
   </div>
 </div>
@@ -506,14 +506,14 @@ function buildLeadConfirmationEmail(lead: Record<string, any>): string {
 
       <p class="signature">
         À très bientôt,<br/>
-        <strong>Eugenie Do</strong><br/>
+        <strong>Eugénie Do</strong><br/>
         Courtière immobilière · RE/MAX Québec<br/>
         <a href="https://eugeniedo.com" style="color:#C8952A;text-decoration:none">eugeniedo.com</a>
       </p>
 
     </div>
     <div class="footer">
-      Eugenie Do · RE/MAX Québec · quiz.eugeniedo.com<br/>
+      Eugénie Do · RE/MAX Québec · quiz.eugeniedo.com<br/>
       Vous recevez ce courriel parce que vous avez soumis le quiz de quartier.
     </div>
   </div>
@@ -603,14 +603,14 @@ function buildLeadConfirmationEmail(lead: Record<string, any>): string {
 
       <p class="signature">
         Talk soon,<br/>
-        <strong>Eugenie Do</strong><br/>
+        <strong>Eugénie Do</strong><br/>
         Real Estate Broker · RE/MAX Québec<br/>
         <a href="https://eugeniedo.com" style="color:#C8952A;text-decoration:none">eugeniedo.com</a>
       </p>
 
     </div>
     <div class="footer">
-      Eugenie Do · RE/MAX Québec · quiz.eugeniedo.com<br/>
+      Eugénie Do · RE/MAX Québec · quiz.eugeniedo.com<br/>
       You received this email because you submitted the neighbourhood quiz.
     </div>
   </div>
@@ -636,8 +636,8 @@ function buildEmails(raw: Record<string, any>, lead: Record<string, any>) {
       confirmation: {
         from: `${FROM_NAME} <${FROM_ADDRESS}>`,
         subject: isFr
-          ? "Votre demande d'estimation est bien reçue — Eugenie Do"
-          : 'Your home valuation request is confirmed — Eugenie Do',
+          ? "Votre demande d'estimation est bien reçue — Eugénie Do"
+          : 'Your home valuation request is confirmed — Eugénie Do',
         html: valuationConfirmation(lead),
       },
     };
@@ -652,7 +652,7 @@ function buildEmails(raw: Record<string, any>, lead: Record<string, any>) {
       },
       confirmation: {
         from: `${FROM_NAME} <${FROM_ADDRESS}>`,
-        subject: isFr ? 'Merci pour votre message — Eugenie Do' : 'Thank you for your message — Eugenie Do',
+        subject: isFr ? 'Merci pour votre message — Eugénie Do' : 'Thank you for your message — Eugénie Do',
         html: contactConfirmation(lead),
       },
     };
@@ -669,8 +669,8 @@ function buildEmails(raw: Record<string, any>, lead: Record<string, any>) {
     confirmation: {
       from: `${FROM_NAME} <${FROM_ADDRESS}>`,
       subject: isFr
-        ? `Votre quartier idéal : ${match} — Eugenie Do`
-        : `Your ideal neighbourhood: ${match} — Eugenie Do`,
+        ? `Votre quartier idéal : ${match} — Eugénie Do`
+        : `Your ideal neighbourhood: ${match} — Eugénie Do`,
       html: buildLeadConfirmationEmail(lead),
     },
   };

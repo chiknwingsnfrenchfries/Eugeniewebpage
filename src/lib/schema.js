@@ -1,13 +1,13 @@
 import { GOOGLE_BUSINESS_URL } from './trust-copy.js'
 
-// Structured data (schema.org JSON-LD) describing Eugenie as a real estate agent.
+// Structured data (schema.org JSON-LD) describing Eugénie as a real estate agent.
 // Search engines and AI assistants read this to answer "who / where / what languages / phone".
 export function agentSchema(lang) {
   return {
     '@context': 'https://schema.org',
     '@type': 'RealEstateAgent',
     '@id': 'https://eugeniedo.com/#eugenie-do',
-    name: 'Eugenie Do',
+    name: 'Eugénie Do',
     description: lang === 'fr'
       ? 'Courtière immobilière résidentielle chez RE/MAX Platine, au service des acheteurs et des vendeurs du Grand Montréal.'
       : 'Residential real estate broker at RE/MAX Platine, serving buyers and sellers across Greater Montreal.',

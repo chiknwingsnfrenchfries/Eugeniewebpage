@@ -3,7 +3,7 @@
 //   - site page          eugeniedo.com/fr/ressources-clients/estimation-maison/
 //                        eugeniedo.com/en/client-resources/home-valuation/   indexed
 // French: as approved in the 2026-11-14 and 2026-11-18 handovers. English: translation.
-// Wording rule: "estimation" / "estimate" for what Eugenie provides, never
+// Wording rule: "estimation" / "estimate" for what Eugénie provides, never
 // "évaluation" (only used about the municipal assessment and in the disclaimer).
 
 export const PHONE_DISPLAY = '(438) 410-2420'
@@ -12,15 +12,15 @@ export const PHONE_TEL = '+14384102420'
 export const SITE_ORIGIN = 'https://eugeniedo.com'
 export { PRIVACY_POLICY_URL as PRIVACY_URL } from './legal.js' // GetTerms-hosted policy, per language
 
-// ⚠️ Items 02–04 of "Ce que vous recevez" may only go live once Eugenie has
+// ⚠️ Items 02–04 of "Ce que vous recevez" may only go live once Eugénie has
 // confirmed every estimate includes them. Set to false to cut them.
 export const SHOW_MARKET_ITEMS = true
 
 export const est = {
   meta: {
-    adsTitle: { fr: 'Estimation gratuite de votre maison en 24 h | Eugenie Do, RE/MAX Platine' },
+    adsTitle: { fr: 'Estimation gratuite de votre maison en 24 h | Eugénie Do, RE/MAX Platine' },
     adsDescription: {
-      fr: "Combien vaut votre maison aujourd'hui? Estimation gratuite de la valeur marchande, préparée par Eugenie Do, courtière immobilière résidentielle chez RE/MAX Platine. Réponse en 24 h, sans engagement.",
+      fr: "Combien vaut votre maison aujourd'hui? Estimation gratuite de la valeur marchande, préparée par Eugénie Do, courtière immobilière résidentielle chez RE/MAX Platine. Réponse en 24 h, sans engagement.",
     },
   },
   headerLine: { fr: 'Courtière immobilière résidentielle', en: 'Residential real estate broker' }, // RE/MAX Platine is the logo in the header
@@ -28,7 +28,7 @@ export const est = {
   h1: { fr: "Combien vaut votre maison aujourd'hui?", en: 'What is your home worth today?' },
   // \u00A0 = non-breaking space: keeps "100 %" and "24 h" on one line
   h1Em: { fr: '100\u00A0% gratuit. Réponse en 24\u00A0h.', en: '100% free. Answer within 24\u00A0h.' },
-  callLabel: { fr: 'Appeler Eugenie', en: 'Call Eugenie' },
+  callLabel: { fr: 'Appeler Eugénie', en: 'Call Eugénie' },
 
   form: {
     title: { fr: 'Demandez votre estimation gratuite', en: 'Request your free estimate' },
@@ -41,8 +41,8 @@ export const est = {
     email: { fr: 'Courriel', en: 'Email' },
     phone: { fr: 'Téléphone', en: 'Phone' },
     consent: {
-      fr: "J'aimerais aussi recevoir les nouvelles du marché d'Eugenie (facultatif).",
-      en: "I'd also like to receive Eugenie's market updates (optional).",
+      fr: "J'aimerais aussi recevoir les nouvelles du marché d'Eugénie (facultatif).",
+      en: "I'd also like to receive Eugénie's market updates (optional).",
     },
     submit: { fr: 'Recevoir mon estimation', en: 'Get my estimate' },
     sending: { fr: 'Envoi en cours…', en: 'Sending…' },
@@ -52,8 +52,8 @@ export const est = {
       { fr: 'Confidentiel', en: 'Confidential' },
     ],
     notice: {
-      fr: 'Eugenie vous contactera au sujet de votre demande. Vos renseignements ne sont jamais vendus.',
-      en: 'Eugenie will contact you about your request. Your information is never sold.',
+      fr: 'Eugénie vous contactera au sujet de votre demande. Vos renseignements ne sont jamais vendus.',
+      en: 'Eugénie will contact you about your request. Your information is never sold.',
     },
     privacy: { fr: 'Politique de confidentialité', en: 'Privacy policy' },
     error: {
@@ -73,7 +73,7 @@ export const est = {
       { fr: 'Les ventes récentes de propriétés semblables dans votre secteur', en: 'Recent sales of similar properties in your area', market: true },
       { fr: 'Les propriétés à vendre qui vous feraient concurrence', en: 'The properties for sale you would be competing with', market: true },
       { fr: 'Le délai de vente observé pour ce type de propriété', en: 'How long this type of property takes to sell', market: true },
-      { fr: "Les explications d'Eugenie, par courriel ou au téléphone", en: "Eugenie's explanations, by email or by phone" },
+      { fr: "Les explications d'Eugénie, par courriel ou au téléphone", en: "Eugénie's explanations, by email or by phone" },
     ],
     disclaimer: {
       fr: "Opinion de la valeur marchande préparée par une courtière immobilière. Ce n'est pas une évaluation agréée ni l'évaluation municipale.",
@@ -89,7 +89,7 @@ export const est = {
         body: { fr: "Moins d'une minute : votre adresse et vos coordonnées. Aucun engagement.", en: 'Less than a minute: your address and contact details. No commitment.' },
       },
       {
-        title: { fr: 'Eugenie analyse votre propriété', en: 'Eugenie analyzes your property' },
+        title: { fr: 'Eugénie analyse votre propriété', en: 'Eugénie analyzes your property' },
         body: { fr: 'Elle compare les ventes récentes et les propriétés semblables dans votre secteur.', en: 'She compares recent sales and similar properties in your area.' },
       },
       {
@@ -110,19 +110,19 @@ export const est = {
 
   about: {
     eyebrow: { fr: 'Votre courtière', en: 'Your broker' },
-    title: { fr: 'Eugenie Do', en: 'Eugenie Do' },
+    title: { fr: 'Eugénie Do', en: 'Eugénie Do' },
     body: {
-      fr: "Courtière immobilière résidentielle chez RE/MAX Platine et recrue de l'année 2025 de l'agence, Eugenie accompagne les propriétaires du Grand Montréal en français, en anglais et en vietnamien. Son expertise en construction l'aide à repérer ce qui ajoute vraiment de la valeur à une propriété.",
-      en: "A residential real estate broker with RE/MAX Platine and the agency's 2025 Rookie of the Year, Eugenie works with homeowners across Greater Montreal in French, English and Vietnamese. Her construction expertise helps her spot what really adds value to a property.",
+      fr: "Courtière immobilière résidentielle chez RE/MAX Platine et recrue de l'année 2025 de l'agence, Eugénie accompagne les propriétaires du Grand Montréal en français, en anglais et en vietnamien. Son expertise en construction l'aide à repérer ce qui ajoute vraiment de la valeur à une propriété.",
+      en: "A residential real estate broker with RE/MAX Platine and the agency's 2025 Rookie of the Year, Eugénie works with homeowners across Greater Montreal in French, English and Vietnamese. Her construction expertise helps her spot what really adds value to a property.",
     },
     points: [
-      { fr: 'Vous traitez directement avec Eugenie, du premier appel au notaire', en: 'You deal directly with Eugenie, from the first call to the notary' },
+      { fr: 'Vous traitez directement avec Eugénie, du premier appel au notaire', en: 'You deal directly with Eugénie, from the first call to the notary' },
       { fr: 'Service en français, en anglais et en vietnamien', en: 'Service in French, English and Vietnamese' },
       { fr: 'Expertise en construction et en rénovation', en: 'Construction and renovation expertise' },
     ],
     agency: {
-      fr: 'Eugenie Do, courtière immobilière résidentielle, RE/MAX Platine',
-      en: 'Eugenie Do, residential real estate broker, RE/MAX Platine',
+      fr: 'Eugénie Do, courtière immobilière résidentielle, RE/MAX Platine',
+      en: 'Eugénie Do, residential real estate broker, RE/MAX Platine',
     },
   },
 
@@ -133,7 +133,7 @@ export const est = {
       { q: { fr: 'Je ne compte pas vendre avant un an. Ça vaut la peine?', en: "I don't plan to sell for a year. Is it worth it?" }, a: { fr: "Oui. Plusieurs propriétaires demandent une estimation pour planifier. Vous n'avez aucune obligation de vendre.", en: 'Yes. Many homeowners ask for an estimate to plan ahead. You have no obligation to sell.' } },
       { q: { fr: "Est-ce la même chose que l'évaluation municipale?", en: 'Is this the same as the municipal assessment?' }, a: { fr: "Non. L'évaluation municipale sert au calcul des taxes. L'estimation de la valeur marchande indique le prix que votre propriété pourrait obtenir sur le marché actuel.", en: "No. The municipal assessment is used to calculate property taxes. A market value estimate shows the price your property could get on today's market." } },
       { q: { fr: 'Faut-il une visite?', en: 'Do you need to visit?' }, a: { fr: 'Pas pour une première estimation. Une visite permet ensuite de préciser le chiffre, si vous le souhaitez.', en: 'Not for a first estimate. A visit can then refine the number, if you wish.' } },
-      { q: { fr: 'Pourquoi demandez-vous mon adresse?', en: 'Why do you need my address?' }, a: { fr: 'Elle permet de choisir les ventes comparables de votre secteur. Elle reste confidentielle.', en: 'It lets Eugenie pick the comparable sales in your area. It stays confidential.' } },
+      { q: { fr: 'Pourquoi demandez-vous mon adresse?', en: 'Why do you need my address?' }, a: { fr: 'Elle permet de choisir les ventes comparables de votre secteur. Elle reste confidentielle.', en: 'It lets Eugénie pick the comparable sales in your area. It stays confidential.' } },
       { q: { fr: 'Que faites-vous de mes renseignements?', en: 'What do you do with my information?' }, a: { fr: 'Ils servent uniquement à préparer votre estimation et à vous contacter. Ils ne sont jamais vendus.', en: 'It is only used to prepare your estimate and to contact you. It is never sold.' }, privacyLink: true },
     ],
   },
@@ -147,23 +147,23 @@ export const est = {
   },
 
   footer: {
-    agency: { fr: 'Eugenie Do, courtière immobilière résidentielle · RE/MAX Platine, agence immobilière', en: 'Eugenie Do, residential real estate broker · RE/MAX Platine, real estate agency' },
+    agency: { fr: 'Eugénie Do, courtière immobilière résidentielle · RE/MAX Platine, agence immobilière', en: 'Eugénie Do, residential real estate broker · RE/MAX Platine, real estate agency' },
     privacy: { fr: 'Politique de confidentialité', en: 'Privacy policy' },
     cookies: { fr: 'Préférences de témoins', en: 'Cookie preferences' },
-    copy: { fr: '© 2026 Eugenie Do · RE/MAX Platine', en: '© 2026 Eugenie Do · RE/MAX Platine' },
+    copy: { fr: '© 2026 Eugénie Do · RE/MAX Platine', en: '© 2026 Eugénie Do · RE/MAX Platine' },
   },
 
   sticky: { cta: { fr: 'Recevoir mon estimation', en: 'Get my estimate' } },
 
   // Thank-you page (ads) and inline thank-you (site page). {prenom} = first name.
   thanks: {
-    title: { fr: 'Merci! Votre demande est bien reçue | Eugenie Do', en: 'Thank you! Your request has been received | Eugenie Do' },
+    title: { fr: 'Merci! Votre demande est bien reçue | Eugénie Do', en: 'Thank you! Your request has been received | Eugénie Do' },
     heading: { fr: 'Merci, {prenom}!', en: 'Thank you, {prenom}!' },
     headingNoName: { fr: 'Merci!', en: 'Thank you!' },
     headingEm: { fr: 'Votre demande est bien reçue.', en: 'Your request has been received.' },
-    body: { fr: "Eugenie prépare votre estimation et vous écrira d'ici 24 heures.", en: 'Eugenie is preparing your estimate and will write to you within 24 hours.' },
+    body: { fr: "Eugénie prépare votre estimation et vous écrira d'ici 24 heures.", en: 'Eugénie is preparing your estimate and will write to you within 24 hours.' },
     brokerLine: { fr: 'Courtière immobilière résidentielle · RE/MAX Platine', en: 'Residential real estate broker · RE/MAX Platine' },
-    hurry: { fr: 'Pressé? Joignez Eugenie directement :', en: 'In a hurry? Reach Eugenie directly:' },
+    hurry: { fr: 'Pressé? Joignez Eugénie directement :', en: 'In a hurry? Reach Eugénie directly:' },
     footnote: {
       fr: `${PHONE_DISPLAY} · Service en français, en anglais et en vietnamien`,
       en: `${PHONE_DISPLAY} · Service in French, English and Vietnamese`,

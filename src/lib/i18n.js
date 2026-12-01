@@ -88,8 +88,8 @@ export const translations = {
     items: [
       {
         quote: {
-          en: "I am very impressed with the professionalism and knowledge Eugenie has shown me. I am a first-time home buyer, but I knew that she will help me through every step of the process until I figure out what's right for me.",
-          fr: "Je suis très impressionnée par le professionnalisme et les connaissances d'Eugenie. En tant qu'acheteuse pour la première fois, j'avais confiance qu'elle m'accompagnerait à chaque étape pour trouver ce qui me convient.",
+          en: "I am very impressed with the professionalism and knowledge Eugénie has shown me. I am a first-time home buyer, but I knew that she will help me through every step of the process until I figure out what's right for me.",
+          fr: "Je suis très impressionnée par le professionnalisme et les connaissances d'Eugénie. En tant qu'acheteuse pour la première fois, j'avais confiance qu'elle m'accompagnerait à chaque étape pour trouver ce qui me convient.",
         },
         name: 'Mazen Akkaoui',
         role: { en: 'Home buyer & seller', fr: 'Acheteur et vendeur' },
@@ -97,8 +97,8 @@ export const translations = {
       },
       {
         quote: {
-          en: 'We found Eugenie through a friend. We had been looking at houses for months with no luck when she heard about us. She knows the real estate market well and has helped us in so many ways.',
-          fr: "Nous avons trouvé Eugenie par l'intermédiaire d'un ami. Après des mois de recherche infructueuse, elle nous a aidés de nombreuses façons. Elle connaît très bien le marché immobilier.",
+          en: 'We found Eugénie through a friend. We had been looking at houses for months with no luck when she heard about us. She knows the real estate market well and has helped us in so many ways.',
+          fr: "Nous avons trouvé Eugénie par l'intermédiaire d'un ami. Après des mois de recherche infructueuse, elle nous a aidés de nombreuses façons. Elle connaît très bien le marché immobilier.",
         },
         name: 'Steve Wong',
         role: { en: 'Home seller', fr: 'Vendeur' },
@@ -106,8 +106,8 @@ export const translations = {
       },
       {
         quote: {
-          en: 'I am a real estate agent who has known Eugenie for many years. In addition to her extensive knowledge of the market, she also provides expert advice and outstanding services. Her professionalism and honesty is unmatched.',
-          fr: "Je suis courtier immobilier et je connais Eugenie depuis de nombreuses années. En plus de son excellente connaissance du marché, elle prodigue des conseils d'expert et offre un service remarquable. Son professionnalisme est inégalé.",
+          en: 'I am a real estate agent who has known Eugénie for many years. In addition to her extensive knowledge of the market, she also provides expert advice and outstanding services. Her professionalism and honesty is unmatched.',
+          fr: "Je suis courtier immobilier et je connais Eugénie depuis de nombreuses années. En plus de son excellente connaissance du marché, elle prodigue des conseils d'expert et offre un service remarquable. Son professionnalisme est inégalé.",
         },
         name: 'Olivier Gagnon',
         role: { en: 'Home buyer', fr: 'Acheteur' },
@@ -405,7 +405,7 @@ export const translations = {
     terms: { en: 'Terms & Conditions', fr: "Conditions d'utilisation" },
     privacy: { en: 'Privacy Policy', fr: 'Politique de confidentialité' },
     cookies: { en: 'Cookie preferences', fr: 'Préférences de témoins' },
-    copy: { en: '© 2026 Eugenie Do · All rights reserved', fr: '© 2026 Eugenie Do · Tous droits réservés' },
+    copy: { en: '© 2026 Eugénie Do · All rights reserved', fr: '© 2026 Eugénie Do · Tous droits réservés' },
     region: { en: 'RE/MAX · Greater Montreal Area', fr: 'RE/MAX · Grand Montréal' },
   },
 }
