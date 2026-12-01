@@ -502,7 +502,7 @@ function buildLeadConfirmationEmail(lead: Record<string, any>): string {
         </div>
       </div>
 
-      <a class="cta-btn" href="tel:+15145008818">📞 +1 514 500-8818</a>
+      <a class="cta-btn" href="tel:${SITE_PHONE_TEL}">📞 ${SITE_PHONE_DISPLAY}</a>
 
       <p class="signature">
         À très bientôt,<br/>
@@ -599,7 +599,7 @@ function buildLeadConfirmationEmail(lead: Record<string, any>): string {
         </div>
       </div>
 
-      <a class="cta-btn" href="tel:+15145008818">📞 +1 514 500-8818</a>
+      <a class="cta-btn" href="tel:${SITE_PHONE_TEL}">📞 ${SITE_PHONE_DISPLAY}</a>
 
       <p class="signature">
         Talk soon,<br/>
