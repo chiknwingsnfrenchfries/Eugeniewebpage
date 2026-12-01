@@ -410,7 +410,7 @@ function buildEugenieEmail(lead: Record<string, any>): string {
 
     </div>
     <div class="footer">
-      Eugénie Do · RE/MAX Québec · quiz.eugeniedo.com
+      Eugénie Do · RE/MAX Platine · quiz.eugeniedo.com
     </div>
   </div>
 </div>
@@ -507,13 +507,13 @@ function buildLeadConfirmationEmail(lead: Record<string, any>): string {
       <p class="signature">
         À très bientôt,<br/>
         <strong>Eugénie Do</strong><br/>
-        Courtière immobilière · RE/MAX Québec<br/>
+        Courtière immobilière résidentielle · RE/MAX Platine<br/>
         <a href="https://eugeniedo.com" style="color:#C8952A;text-decoration:none">eugeniedo.com</a>
       </p>
 
     </div>
     <div class="footer">
-      Eugénie Do · RE/MAX Québec · quiz.eugeniedo.com<br/>
+      Eugénie Do · RE/MAX Platine · quiz.eugeniedo.com<br/>
       Vous recevez ce courriel parce que vous avez soumis le quiz de quartier.
     </div>
   </div>
@@ -604,13 +604,13 @@ function buildLeadConfirmationEmail(lead: Record<string, any>): string {
       <p class="signature">
         Talk soon,<br/>
         <strong>Eugénie Do</strong><br/>
-        Real Estate Broker · RE/MAX Québec<br/>
+        Residential real estate broker · RE/MAX Platine<br/>
         <a href="https://eugeniedo.com" style="color:#C8952A;text-decoration:none">eugeniedo.com</a>
       </p>
 
     </div>
     <div class="footer">
-      Eugénie Do · RE/MAX Québec · quiz.eugeniedo.com<br/>
+      Eugénie Do · RE/MAX Platine · quiz.eugeniedo.com<br/>
       You received this email because you submitted the neighbourhood quiz.
     </div>
   </div>
