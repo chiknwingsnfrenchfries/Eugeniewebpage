@@ -76,13 +76,18 @@ const faqSchema = {
         <div class="ads-row ads-row-unit">
           <div class="ads-field" data-field>
             <label for={`${p}-address`}>{t(f.address)}</label>
-            <input id={`${p}-address`} name="property_address" type="text" required autocomplete="street-address" placeholder={t(f.addressPlaceholder)} />
+            <input id={`${p}-address`} name="property_address" type="text" required autocomplete="address-line1" placeholder={t(f.addressPlaceholder)} />
             <p class="ads-err" id={`${p}-address-err`} data-err hidden></p>
           </div>
           <div class="ads-field" data-field>
             <label for={`${p}-unit`}>{t(f.unit)} <span class="ads-opt">{t(f.opt)}</span></label>
             <input id={`${p}-unit`} name="property_unit" type="text" autocomplete="address-line2" placeholder="#" />
           </div>
+        </div>
+        <div class="ads-field" data-field>
+          <label for={`${p}-city`}>{t(f.city)}</label>
+          <input id={`${p}-city`} name="property_city" type="text" required autocomplete="address-level2" placeholder={t(f.cityPlaceholder)} />
+          <p class="ads-err" id={`${p}-city-err`} data-err hidden></p>
         </div>
         <div class="ads-row">
           <div class="ads-field" data-field>

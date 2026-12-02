@@ -172,9 +172,11 @@ function attribution(lead: Record<string, any>): string {
         ${lead.source_url ? `<br/><span style="color:rgba(255,255,255,0.45)">${lead.source_url}</span>` : ''}</div>`;
 }
 
-// Address with the optional unit ("App." field)
+// Address with the optional unit ("App." field) and the city (separate field
+// since 2026-12-02; older leads have the city inside property_address)
 function fullAddress(lead: Record<string, any>): string {
-  return lead.property_unit ? `${lead.property_address}, app. ${lead.property_unit}` : (lead.property_address || '');
+  return [lead.property_address, lead.property_unit ? `app. ${lead.property_unit}` : '', lead.property_city]
+    .filter(Boolean).join(', ');
 }
 
 // ── VALUATION (eugeniedo.com/…/estimation-maison) ──────────────────────────
@@ -196,7 +198,7 @@ function valuationNotification(lead: Record<string, any>): string {
       ${field('Téléphone', lead.phone)}
       ${field('Consentement marketing', lead.marketing_consent ? '✅ Oui' : '❌ Non')}
       ${attribution(lead)}
-      <p style="margin:0"><a class="btn" href="mailto:${lead.email}?subject=${encodeURIComponent('Votre estimation — ' + plain(lead.property_address, 60))}">Répondre à ${lead.first_name || 'ce contact'} →</a></p>
+      <p style="margin:0"><a class="btn" href="mailto:${lead.email}?subject=${encodeURIComponent('Votre estimation — ' + plain(fullAddress(lead), 60))}">Répondre à ${lead.first_name || 'ce contact'} →</a></p>
       <p class="p" style="margin-top:16px;font-size:13px">Promesse faite au client : réponse en 24 heures.</p>`,
     footer: 'eugeniedo.com · formulaire d\'estimation',
   });
@@ -630,7 +632,7 @@ function buildEmails(raw: Record<string, any>, lead: Record<string, any>) {
     return {
       notification: {
         from: `${FROM_NAME} · Site <${FROM_ADDRESS}>`,
-        subject: `🏠 Demande d'estimation — ${plain(raw.property_unit ? `${raw.property_address}, app. ${raw.property_unit}` : raw.property_address, 70) || fullName}`,
+        subject: `🏠 Demande d'estimation — ${plain(fullAddress(raw), 70) || fullName}`,
         html: valuationNotification(lead),
       },
       confirmation: {

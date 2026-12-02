@@ -33,7 +33,9 @@ export const est = {
   form: {
     title: { fr: 'Demandez votre estimation gratuite', en: 'Request your free estimate' },
     address: { fr: 'Adresse de la propriété', en: 'Property address' },
-    addressPlaceholder: { fr: '123, rue Principale, Brossard', en: '123 Main Street, Brossard' },
+    addressPlaceholder: { fr: '123, rue Principale', en: '123 Main Street' },
+    city: { fr: 'Ville', en: 'City' },
+    cityPlaceholder: { fr: 'Brossard', en: 'Brossard' },
     unit: { fr: 'App.', en: 'Apt.' },
     opt: { fr: '(opt.)', en: '(opt.)' },
     firstName: { fr: 'Prénom', en: 'First name' },

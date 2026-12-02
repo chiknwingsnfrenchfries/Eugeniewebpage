@@ -3,7 +3,7 @@
 //   - /fr/ressources-clients/estimation-maison/ (+EN) (indexed page, form_id "estimation-ressources")
 //
 // Expected form fields (by name): property_address, property_unit, first_name,
-// last_name, email, phone, marketing_consent, website (honeypot).
+// property_city, last_name, email, phone, marketing_consent, website (honeypot).
 // Each input sits in a wrapper that contains a <p class="...-err" data-err hidden>.
 // Validation follows the inputs' `required` attributes.
 //
@@ -96,21 +96,34 @@ export function trackContactLinks(root = document) {
   })
 }
 
-// Columns added on 2026-11-19. If the migration has not been run yet, Supabase
-// rejects the whole insert; we then retry with the older field set so the lead is
-// never lost (unit folded into the address).
-const NEW_COLUMNS = ['property_unit', 'fbclid', 'landing_page', 'form_id']
+// Columns added after the original leads table (migrations 2026-11-19 and
+// 2026-12-02). If one is missing in Supabase, the whole insert is rejected
+// (PGRST204, naming the column); we drop that column and retry, so a lead is
+// never lost. Unit and city are folded into the address instead of dropped.
+const OPTIONAL_COLUMNS = ['property_unit', 'property_city', 'fbclid', 'landing_page', 'form_id']
+
+function missingColumn(err) {
+  const msg = String((err && err.message) || '')
+  if (!/PGRST204|could not find the .* column/i.test(msg)) return null
+  const m = msg.match(/'([a-z_]+)' column/i)
+  return m && OPTIONAL_COLUMNS.includes(m[1]) ? m[1] : null
+}
 
 async function insertLead(lead) {
-  try {
-    await supabaseInsert('leads', lead)
-  } catch (err) {
-    if (!/PGRST204|could not find the .* column/i.test(String(err && err.message))) throw err
-    console.warn('[estimation] new columns missing in Supabase; saving without them')
-    const legacy = { ...lead }
-    NEW_COLUMNS.forEach((k) => delete legacy[k])
-    if (lead.property_unit) legacy.property_address = `${lead.property_address}, app. ${lead.property_unit}`
-    await supabaseInsert('leads', legacy)
+  let row = { ...lead }
+  for (let i = 0; i <= OPTIONAL_COLUMNS.length; i++) {
+    try {
+      await supabaseInsert('leads', row)
+      return
+    } catch (err) {
+      const col = missingColumn(err)
+      if (!col || !(col in row)) throw err
+      console.warn(`[estimation] column ${col} missing in Supabase; saving without it`)
+      const val = row[col]
+      delete row[col]
+      if (val && col === 'property_unit') row.property_address = `${row.property_address}, app. ${val}`
+      if (val && col === 'property_city') row.property_address = `${row.property_address}, ${val}`
+    }
   }
 }
 
@@ -134,13 +147,14 @@ export function initEstimationForm(form, { onSuccess, redirectTo } = {}) {
 
   function validate() {
     const checks = []
-    for (const name of ['property_address', 'property_unit', 'first_name', 'last_name', 'email', 'phone']) {
+    for (const name of ['property_address', 'property_unit', 'property_city', 'first_name', 'last_name', 'email', 'phone']) {
       const input = el[name]
       if (!input) continue
       const val = input.value.trim()
       let msg = null
       if (input.required && !val) msg = msgs.required
       else if (name === 'property_address' && val.length < 5) msg = msgs.required
+      else if (name === 'property_city' && val.length < 2) msg = msgs.required
       else if (name === 'email' && !EMAIL_RE.test(val)) msg = msgs.invalidEmail
       else if (name === 'phone' && toE164(val) === null) msg = msgs.invalidPhone
       checks.push([input, msg])
@@ -189,6 +203,7 @@ export function initEstimationForm(form, { onSuccess, redirectTo } = {}) {
       lang,
       property_address: el.property_address.value.trim(),
       property_unit: el.property_unit?.value.trim() || null,
+      property_city: el.property_city?.value.trim() || null,
       first_name: firstName,
       last_name: el.last_name.value.trim() || null,
       email,
