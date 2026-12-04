@@ -5,7 +5,8 @@
 
 // Eugénie's Google Business Profile (reviews, map, phone). Also listed in the
 // structured data (schema.js: sameAs + hasMap) so Google ties the site to the profile.
-export const GOOGLE_BUSINESS_URL = 'https://maps.app.goo.gl/nQU9SEV9CMiZAkYc8'
+// The cid is the permanent ID of the profile (from its place ID 0x87710fb3bccb4a7f:0xd9055d53b8700986).
+export const GOOGLE_BUSINESS_URL = 'https://maps.google.com/?cid=15638007895271934342'
 export const GOOGLE_REVIEWS_URL = GOOGLE_BUSINESS_URL
 
 export const RATING = { value: '5,0', valueEn: '5.0', count: 8 } // Google Business Profile, 2026-11-30
