@@ -110,11 +110,11 @@ export const translations = {
       {
         writtenIn: 'fr',
         quote: {
-          en: "Exceptional service from start to finish! Always available, attentive, and highly professional. She patiently guided us and answered all our questions. We truly appreciated her work and dedication. A trustworthy person whom we recommend 100%! I highly recommend Eugénie; she's also incredibly friendly!",
-          fr: 'TODO: texte original en français (avis Google de Charles-Olivier Gagnon)',
+          en: "Thank you so much for everything, Eugénie 🫶 🥹 Eugénie guided us through a big life project: buying our first property!! We couldn't have hoped for a better first experience: a warm, caring person, available at all times, a good listener, who never put any pressure on us, but who is also extremely competent!! Someone experienced who knows everything there is to know about the technical side of properties and renovations, who has the right contacts, and who will do anything to help us. Thank you so much once again. On top of that she's really friendly, which made the transaction even more enjoyable 🙌",
+          fr: "Merciii pour tout Eugénie 🫶 🥹 Eugénie nous a accompagné à travers notre projet de vie, acquérir notre première propriété !! Nous n'aurions pu espérer mieux comme première expérience avec une personne humaine, disponible en tout temps, à l'écoute, qui ne nous a jamais mis de pression, mais qui est aussi extrêmement compétente !! Quelqu'un d'expérience qui connaît très bien tout ce qu'il a à savoir au niveau technique des propriétés/rénovations, qui a les bons contacts, et qui est prêt à tout pour nous aider, merciii tellement encore une fois, en plus d'être bien sympathique, la transaction fut encore plus agréable 🙌",
         },
-        name: 'Charles-Olivier Gagnon',
-        role: { en: 'Client', fr: 'Client' },
+        name: 'Olivier Gagnon',
+        role: { en: 'Bought a first home', fr: "Achat d'une première propriété" },
       },
     ],
     source: { en: 'Google review', fr: 'Avis Google' },
