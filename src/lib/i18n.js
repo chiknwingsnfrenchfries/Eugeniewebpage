@@ -1,4 +1,4 @@
-import { GOOGLE_BUSINESS_URL } from './trust-copy.js'
+import { GOOGLE_BUSINESS_URL, RATING } from './trust-copy.js'
 
 export const translations = {
   nav: {
@@ -85,35 +85,40 @@ export const translations = {
     label: { en: 'What Clients Are Saying', fr: 'Ce que disent les clients' },
     title1: { en: 'Real stories,', fr: 'De vraies histoires,' },
     title2: { en: 'real results.', fr: 'de vrais résultats.' },
+    readAll: { en: `Read all ${RATING.count} reviews on Google →`, fr: `Lire les ${RATING.count} avis sur Google →` },
+    // Real Google reviews (Google Business Profile, November 2026). writtenIn is the
+    // language the client wrote in; the other language is a translation and says so.
     items: [
       {
+        writtenIn: 'en',
         quote: {
-          en: "I am very impressed with the professionalism and knowledge Eugénie has shown me. I am a first-time home buyer, but I knew that she will help me through every step of the process until I figure out what's right for me.",
-          fr: "Je suis très impressionnée par le professionnalisme et les connaissances d'Eugénie. En tant qu'acheteuse pour la première fois, j'avais confiance qu'elle m'accompagnerait à chaque étape pour trouver ce qui me convient.",
+          en: "Eugénie was fantastic from start to finish. She helped us sell our apartment in a neighborhood that wasn't easy to sell, and the whole process was smooth and transparent. She is organized, proactive, and always available, and she even helped us declutter and prepare for photos. She came with us to the notary and supported us until the very end. Flawless service, I recommend her without hesitation!",
+          fr: "Eugénie a été fantastique du début à la fin. Elle nous a aidés à vendre notre appartement dans un quartier où ce n'était pas facile de vendre, et tout le processus s'est déroulé de façon fluide et transparente. Elle est organisée, proactive et toujours disponible, et elle nous a même aidés à désencombrer et à préparer les photos. Elle nous a accompagnés chez le notaire et nous a soutenus jusqu'à la toute fin. Un service impeccable, je la recommande sans hésitation!",
         },
-        name: 'Mazen Akkaoui',
-        role: { en: 'Home buyer & seller', fr: 'Acheteur et vendeur' },
-        photo: './assets/testimonials/mazen-akkaoui.jpg',
+        name: 'Meryll Gauriot',
+        role: { en: 'Sold an apartment', fr: "Vente d'un appartement" },
       },
       {
+        writtenIn: 'en',
         quote: {
-          en: 'We found Eugénie through a friend. We had been looking at houses for months with no luck when she heard about us. She knows the real estate market well and has helped us in so many ways.',
-          fr: "Nous avons trouvé Eugénie par l'intermédiaire d'un ami. Après des mois de recherche infructueuse, elle nous a aidés de nombreuses façons. Elle connaît très bien le marché immobilier.",
+          en: "Eugénie helped us sell our home in the West Island and buy our new house in the Laurentians, and we couldn't be happier with the outcome. The best part of working with Eugénie is that, for the first time dealing with a real estate agent, we truly felt she had our best interests at heart. She gives 100% of her attention to her clients' needs. She is super organised and she does her research well before she proposes anything to us. If you need a trustworthy, dedicated real estate broker in the West Island or the Laurentians, reach out to Eugénie.",
+          fr: "Eugénie nous a aidés à vendre notre maison dans l'Ouest-de-l'Île et à acheter notre nouvelle maison dans les Laurentides, et nous ne pourrions pas être plus heureux du résultat. Le plus beau, c'est que pour la première fois avec un courtier immobilier, nous avons vraiment senti qu'elle avait nos intérêts à cœur. Elle accorde 100 % de son attention aux besoins de ses clients. Elle est super organisée et fait bien ses recherches avant de nous proposer quoi que ce soit. Si vous cherchez une courtière fiable et dévouée dans l'Ouest-de-l'Île ou les Laurentides, contactez Eugénie.",
         },
-        name: 'Steve Wong',
-        role: { en: 'Home seller', fr: 'Vendeur' },
-        photo: './assets/testimonials/steve-wong.jpg',
+        name: 'Maz',
+        role: { en: 'Sold in the West Island, bought in the Laurentians', fr: "Vente dans l'Ouest-de-l'Île, achat dans les Laurentides" },
       },
       {
+        writtenIn: 'fr',
         quote: {
-          en: 'I am a real estate agent who has known Eugénie for many years. In addition to her extensive knowledge of the market, she also provides expert advice and outstanding services. Her professionalism and honesty is unmatched.',
-          fr: "Je suis courtier immobilier et je connais Eugénie depuis de nombreuses années. En plus de son excellente connaissance du marché, elle prodigue des conseils d'expert et offre un service remarquable. Son professionnalisme est inégalé.",
+          en: "Exceptional service from start to finish! Always available, attentive, and highly professional. She patiently guided us and answered all our questions. We truly appreciated her work and dedication. A trustworthy person whom we recommend 100%! I highly recommend Eugénie; she's also incredibly friendly!",
+          fr: 'TODO: texte original en français (avis Google de Charles-Olivier Gagnon)',
         },
-        name: 'Olivier Gagnon',
-        role: { en: 'Home buyer', fr: 'Acheteur' },
-        photo: './assets/testimonials/olivier-gagnon.jpg',
+        name: 'Charles-Olivier Gagnon',
+        role: { en: 'Client', fr: 'Client' },
       },
     ],
+    source: { en: 'Google review', fr: 'Avis Google' },
+    translated: { en: 'translated from French', fr: "traduit de l'anglais" },
   },
   newsletter: {
     title: { en: 'Stay in the loop.', fr: 'Restez informé.' },

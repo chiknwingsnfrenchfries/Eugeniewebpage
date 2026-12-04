@@ -4,30 +4,28 @@ import { translations, useLang } from '../lib/i18n.js'
 const { lang } = Astro.props
 const t = useLang(lang)
 const tx = translations.reviewsPage
-const items = translations.testimonials.items
+const reviews = translations.testimonials
 const initials = (name) => name.split(' ').map(n => n[0]).join('')
-const photo = (p) => p.replace(/^\.\//, '/')
+const reviewNote = (item) => item.writtenIn === lang ? t(reviews.source) : `${t(reviews.source)} (${t(reviews.translated)})`
 ---
 <section class="reviews-section">
   <div class="container">
     <p class="section-label">{t(tx.label)}</p>
     <h1 class="section-title reviews-title">{t(tx.title1)}<br />{t(tx.title2)}</h1>
     <div class="reviews-grid">
-      {items.map(item => (
+      {reviews.items.map(item => (
         <div class="review-card">
-          <div class="review-photo">
-            <img src={photo(item.photo)} alt={item.name}
-              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+          <div class="review-photo" aria-hidden="true">
             <div class="review-photo-fallback">{initials(item.name)}</div>
           </div>
-          <div class="stars">★★★★★</div>
+          <div class="stars" aria-label={lang === 'fr' ? '5 étoiles sur 5' : '5 out of 5 stars'}>★★★★★</div>
           <blockquote>{t(item.quote)}</blockquote>
-          <cite>{item.name}<span>{t(item.role)}</span></cite>
+          <cite>{item.name}<span>{t(item.role)}</span><span>{reviewNote(item)}</span></cite>
         </div>
       ))}
     </div>
     <div class="reviews-more">
-      <a href={tx.googleUrl} target="_blank" rel="noopener" class="btn-outline">{t(tx.seeMore)}</a>
+      <a href={tx.googleUrl} target="_blank" rel="noopener" class="btn-outline">{t(reviews.readAll)}</a>
     </div>
   </div>
 </section>

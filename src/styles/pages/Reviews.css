@@ -41,7 +41,7 @@
   align-items: center;
   font-size: 1.1rem;
   font-weight: 500;
-  display: none;
+  display: flex;
 }
 .review-card .stars {
   color: var(--rose);
