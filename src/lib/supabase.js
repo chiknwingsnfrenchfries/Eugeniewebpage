@@ -1,5 +1,5 @@
-const SUPABASE_URL  = 'https://yxknnrkquislaixrstxl.supabase.co'
-const SUPABASE_ANON = 'sb_publishable_-fwJk2eFDQYILOOY-laP8g_-ttER71T'
+export const SUPABASE_URL  = 'https://yxknnrkquislaixrstxl.supabase.co'
+export const SUPABASE_ANON = 'sb_publishable_-fwJk2eFDQYILOOY-laP8g_-ttER71T'
 
 export async function supabaseInsert(table, payload) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {

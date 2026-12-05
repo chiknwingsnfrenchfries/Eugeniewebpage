@@ -1,0 +1,31 @@
+---
+// Shell for client.eugeniedo.com pages: no tracking scripts, always noindex.
+// (Logins are recorded server-side by the client-portal Edge Function.)
+import headingFont from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2?url'
+import bodyFont from '@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2?url'
+import '@fontsource/cormorant-garamond/latin-500-italic.css'
+import '@fontsource/cormorant-garamond/latin-600.css'
+import '@fontsource/dm-sans/latin-400.css'
+import '@fontsource/dm-sans/latin-500.css'
+import '@fontsource/dm-sans/latin-600.css'
+import '../styles/portal.css'
+import favicon from '../../src/assets-favicon.svg?url'
+
+const { title, htmlLang = 'fr-CA', bodyClass = '' } = Astro.props
+---
+<!DOCTYPE html>
+<html lang={htmlLang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{title}</title>
+    <link rel="preload" href={headingFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={bodyFont} as="font" type="font/woff2" crossorigin />
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+  </head>
+  <body class={`portal ${bodyClass}`}>
+    <slot />
+  </body>
+</html>

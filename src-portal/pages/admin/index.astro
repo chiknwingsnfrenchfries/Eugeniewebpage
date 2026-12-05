@@ -1,0 +1,372 @@
+---
+// client.eugeniedo.com/admin/ — Eugénie's admin: clients, access codes, documents, activity.
+// Login: Supabase Auth (email + password); the Edge Function also checks the
+// email against PORTAL_ADMIN_EMAILS.
+import PortalLayout from '../../components/PortalLayout.astro'
+---
+<PortalLayout title="Admin – Portail client" bodyClass="admin">
+  <header class="p-top">
+    <a class="p-brand" href="/admin/">Portail client <span>· admin</span></a>
+    <nav class="p-top-links">
+      <a href="/" target="_blank" rel="noopener">Voir le portail</a>
+      <a href="#" id="signout" hidden>Se déconnecter</a>
+    </nav>
+  </header>
+  <main class="a-main" id="app" aria-live="polite"></main>
+</PortalLayout>
+
+<script>
+  import { callAdmin, adminSignIn, adminSignOut, adminToken, uploadToSignedUrl } from '../../lib/portal-api.js'
+
+  const app = document.getElementById('app')
+  const signoutLink = document.getElementById('signout')
+  const PORTAL_URL = { fr: 'https://client.eugeniedo.com/', en: 'https://client.eugeniedo.com/en/' }
+
+  // ── tiny DOM helper (text only, never innerHTML) ──
+  function h(tag, attrs = {}, ...children) {
+    const el = document.createElement(tag)
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v)
+      else if (k === 'class') el.className = v
+      else if (k === 'value') el.value = v
+      else if (v === true) el.setAttribute(k, '')
+      else el.setAttribute(k, v)
+    }
+    for (const c of children.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c))
+    return el
+  }
+  const fmt = (iso, withTime = true) => iso ? new Date(iso).toLocaleString('fr-CA', withTime
+    ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'long' }) : '—'
+  const fmtSize = (n) => n ? (n > 1e6 ? `${(n / 1e6).toFixed(1)} Mo` : `${Math.ceil(n / 1e3)} Ko`) : ''
+
+  const ERRORS = {
+    admin_login_failed: 'Courriel ou mot de passe incorrect.',
+    admin_login_required: 'Votre session a expiré. Connectez-vous de nouveau.',
+    not_admin: "Ce compte n'a pas accès à l'admin du portail.",
+    bigin_not_configured: "Bigin n'est pas encore branché (secrets ZOHO_* manquants).",
+    bigin_error: 'Bigin a refusé la recherche.',
+    first_name_required: 'Le prénom est obligatoire.',
+    no_active_code: "Ce client n'a pas de code actif.",
+    upload_failed: "Le téléversement a échoué. Vérifiez le type de fichier (PDF, image, Word, Excel) et la taille (50 Mo max).",
+    file_missing: "Le fichier n'a pas été reçu. Réessayez.",
+    network: 'Connexion impossible.',
+  }
+  const errText = (e) => (ERRORS[e.code] || `Erreur : ${e.code || e.message}`) + (e.detail ? ` (${String(e.detail).slice(0, 200)})` : '')
+
+  function errorBox(e) { return h('p', { class: 'p-error', role: 'alert' }, errText(e)) }
+
+  async function guarded(fn, where) {
+    try { return await fn() } catch (e) {
+      if (e.code === 'admin_login_required' || e.code === 'not_admin') { adminSignOut(); return renderLogin(e) }
+      console.error(e)
+      ;(where || app).prepend(errorBox(e))
+      throw e
+    }
+  }
+
+  // ── LOGIN ──
+  function renderLogin(err) {
+    signoutLink.hidden = true
+    const email = h('input', { class: 'p-input', id: 'email', type: 'email', autocomplete: 'username', required: true })
+    const pw = h('input', { class: 'p-input', id: 'pw', type: 'password', autocomplete: 'current-password', required: true })
+    const btn = h('button', { class: 'p-btn block', type: 'submit' }, 'Se connecter')
+    const form = h('form', { class: 'a-card', style: 'max-width:420px;margin:40px auto', onsubmit: async (ev) => {
+      ev.preventDefault()
+      form.querySelector('.p-error')?.remove()
+      btn.disabled = true
+      try { await adminSignIn(email.value.trim(), pw.value); route() }
+      catch (e) { form.append(errorBox(e)) }
+      finally { btn.disabled = false }
+    } },
+      h('h1', { class: 'a-h1' }, 'Admin du portail'),
+      h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'email' }, 'Courriel'), email),
+      h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'pw' }, 'Mot de passe'), pw),
+      btn,
+      err ? errorBox(err) : null,
+    )
+    app.replaceChildren(form)
+    email.focus()
+  }
+
+  // ── CLIENT LIST ──
+  function codePill(code) {
+    if (!code || code.state === 'none') return h('span', { class: 'a-pill' }, 'Aucun code')
+    if (code.state === 'expired') return h('span', { class: 'a-pill bad' }, `Expiré (${fmt(code.expires_at, false)})`)
+    const days = Math.ceil((new Date(code.expires_at) - Date.now()) / 86400000)
+    return h('span', { class: `a-pill ${days <= 14 ? 'warn' : 'ok'}` }, `Actif · …${code.hint} · ${days} j`)
+  }
+
+  async function renderList() {
+    app.replaceChildren(h('p', { class: 'a-muted' }, 'Chargement…'))
+    const [{ clients }, status] = await guarded(() => Promise.all([callAdmin('admin_list_clients'), callAdmin('admin_status')]))
+    let showArchived = false
+    const tableWrap = h('div', { class: 'a-scroll' })
+    const draw = () => {
+      const rows = clients.filter((c) => showArchived || !c.archived)
+      tableWrap.replaceChildren(rows.length ? h('table', { class: 'a-table' },
+        h('thead', {}, h('tr', {}, ['Client', 'Bigin', "Code d'accès", 'Documents', 'Dernière connexion'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, rows.map((c) => h('tr', { class: 'click', tabindex: '0',
+          onclick: () => go(`#/client/${c.id}`), onkeydown: (e) => e.key === 'Enter' && go(`#/client/${c.id}`) },
+          h('td', {}, h('strong', {}, [c.first_name, c.last_name].filter(Boolean).join(' ')), c.archived ? ' (archivé)' : '', h('br'), h('span', { class: 'a-muted' }, c.email || '')),
+          h('td', {}, c.bigin_contact_id ? h('span', { class: 'a-pill ok' }, 'Lié') : h('span', { class: 'a-pill bad' }, 'Non lié')),
+          h('td', {}, codePill(c.code)),
+          h('td', {}, String(c.document_count)),
+          h('td', {}, fmt(c.last_login)),
+        ))),
+      ) : h('p', { class: 'a-muted' }, 'Aucun client pour l’instant.'))
+    }
+    draw()
+    const pill = (ok, label) => h('span', { class: `a-pill ${ok ? 'ok' : 'bad'}` }, `${label} ${ok ? '✓' : '✗'}`)
+    app.replaceChildren(
+      h('div', { class: 'a-card' },
+        h('div', { class: 'a-row', style: 'justify-content:space-between;align-items:center' },
+          h('h1', { class: 'a-h1', style: 'margin:0' }, 'Clients'),
+          h('button', { class: 'p-btn', type: 'button', onclick: () => go('#/new') }, '+ Nouveau client'),
+        ),
+        h('div', { class: 'a-status' },
+          pill(status.bigin, 'Notes Bigin'), pill(status.email, `Courriel à ${status.notify_email}`), pill(status.rudderstack, 'RudderStack'),
+        ),
+      ),
+      h('div', { class: 'a-card' },
+        tableWrap,
+        h('label', { class: 'a-muted', style: 'display:block;margin-top:12px' },
+          h('input', { type: 'checkbox', onchange: (e) => { showArchived = e.target.checked; draw() } }), ' Afficher les clients archivés'),
+      ),
+    )
+  }
+
+  // ── CLIENT FORM (new or existing) ──
+  function clientForm(client, onSaved) {
+    const f = (name, label, attrs = {}) => {
+      const input = h('input', { class: 'p-input', id: `f-${name}`, name, value: client?.[name] ?? '', ...attrs })
+      return [input, h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: `f-${name}` }, label), input)]
+    }
+    const [first, firstField] = f('first_name', 'Prénom *', { required: true })
+    const [last, lastField] = f('last_name', 'Nom')
+    const [email, emailField] = f('email', 'Courriel', { type: 'email' })
+    const [bigin, biginField] = f('bigin_contact_id', 'ID du contact Bigin', { inputmode: 'numeric', placeholder: 'ex. 6189460000001234567' })
+    const lang = h('select', { class: 'p-input', id: 'f-lang' },
+      h('option', { value: 'fr', selected: client?.lang !== 'en' }, 'Français'),
+      h('option', { value: 'en', selected: client?.lang === 'en' }, 'English'))
+    const archived = h('input', { type: 'checkbox', checked: !!client?.archived })
+    const results = h('ul', { class: 'a-results' })
+    const searchMsg = h('p', { class: 'a-muted', hidden: true })
+
+    const searchBigin = async () => {
+      results.replaceChildren(); searchMsg.hidden = false; searchMsg.textContent = 'Recherche dans Bigin…'
+      try {
+        const q = email.value.trim() ? { email: email.value.trim() } : { word: [first.value, last.value].join(' ').trim() }
+        const { contacts } = await callAdmin('admin_bigin_search', q)
+        searchMsg.textContent = contacts.length ? 'Choisissez le contact :' : 'Aucun contact trouvé dans Bigin avec ce courriel ou ce nom.'
+        for (const c of contacts) {
+          results.append(h('li', {},
+            h('span', {}, h('strong', {}, `${c.first_name} ${c.last_name}`), ` · ${c.email || 'sans courriel'} ${c.phone ? '· ' + c.phone : ''}`),
+            h('button', { class: 'p-btn small ghost', type: 'button', onclick: () => {
+              bigin.value = c.id
+              if (!first.value) first.value = c.first_name
+              if (!last.value) last.value = c.last_name
+              if (!email.value) email.value = c.email
+              results.replaceChildren(); searchMsg.textContent = `Lié au contact Bigin ${c.id}. N’oubliez pas d’enregistrer.`
+            } }, 'Choisir')))
+        }
+      } catch (e) { searchMsg.textContent = errText(e) }
+    }
+
+    const saveBtn = h('button', { class: 'p-btn', type: 'submit' }, client ? 'Enregistrer' : 'Créer le client')
+    const form = h('form', { class: 'a-card', onsubmit: async (ev) => {
+      ev.preventDefault()
+      form.querySelectorAll('.p-error,.p-notice').forEach((n) => n.remove())
+      saveBtn.disabled = true
+      try {
+        const { client: saved } = await callAdmin('admin_save_client', { client: {
+          id: client?.id, first_name: first.value, last_name: last.value, email: email.value,
+          lang: lang.value, bigin_contact_id: bigin.value, archived: archived.checked,
+        } })
+        onSaved(saved, form)
+      } catch (e) { form.append(errorBox(e)) }
+      finally { saveBtn.disabled = false }
+    } },
+      h('h2', { class: 'a-h2' }, 'Fiche du client'),
+      h('div', { class: 'a-row' }, firstField, lastField),
+      h('div', { class: 'a-row' }, emailField,
+        h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'f-lang' }, 'Langue du portail et du message'), lang)),
+      h('div', { class: 'a-row' }, biginField,
+        h('div', { class: 'a-field', style: 'flex:0 0 auto' }, h('button', { class: 'p-btn ghost', type: 'button', onclick: searchBigin }, 'Chercher dans Bigin'))),
+      h('p', { class: 'a-muted', style: 'margin:-4px 0 8px' }, 'Les connexions du client sont ajoutées en note sur ce contact Bigin. Recherche par courriel, sinon par nom.'),
+      searchMsg, results,
+      client ? h('label', { class: 'a-muted', style: 'display:block;margin:12px 0' }, archived, ' Archivé (le code ne fonctionne plus)') : null,
+      h('div', { class: 'a-actions', style: 'margin-top:12px' }, saveBtn),
+    )
+    return form
+  }
+
+  function renderNew() {
+    app.replaceChildren(
+      h('button', { class: 'a-back', type: 'button', onclick: () => go('#/') }, '← Tous les clients'),
+      h('h1', { class: 'a-h1' }, 'Nouveau client'),
+      clientForm(null, (saved) => go(`#/client/${saved.id}`)),
+    )
+  }
+
+  // ── CLIENT DETAIL ──
+  function shareMessage(client, code, expiresAt) {
+    const date = new Date(expiresAt).toLocaleDateString(client.lang === 'en' ? 'en-CA' : 'fr-CA', { dateStyle: 'long' })
+    return client.lang === 'en'
+      ? `Hi ${client.first_name},\n\nYour documents are ready. You can view them securely in my client portal:\n\n${PORTAL_URL.en}\nAccess code: ${code}\n\nThis code is valid until ${date}. Please keep it private: it gives access to your documents.\n\nTalk soon,\nEugénie`
+      : `Bonjour ${client.first_name},\n\nVos documents sont prêts. Vous pouvez les consulter en toute sécurité sur mon portail client :\n\n${PORTAL_URL.fr}\nCode d'accès : ${code}\n\nCe code est valide jusqu'au ${date}. Gardez-le pour vous : il donne accès à vos documents.\n\nAu plaisir,\nEugénie`
+  }
+
+  function copyButton(getText, label = 'Copier') {
+    const b = h('button', { class: 'p-btn small ghost', type: 'button', onclick: async () => {
+      try { await navigator.clipboard.writeText(getText()); b.textContent = 'Copié ✓' } catch { b.textContent = 'Copie impossible' }
+      setTimeout(() => { b.textContent = label }, 2000)
+    } }, label)
+    return b
+  }
+
+  async function renderClient(id) {
+    app.replaceChildren(h('p', { class: 'a-muted' }, 'Chargement…'))
+    const data = await guarded(() => callAdmin('admin_get_client', { client_id: id }))
+    const { client, code, documents, log } = data
+    const name = [client.first_name, client.last_name].filter(Boolean).join(' ')
+    const reload = () => renderClient(id)
+
+    // Code card
+    const codeCard = h('div', { class: 'a-card' })
+    const drawCode = (fresh) => {
+      const act = (label, action, confirmText, cls = 'ghost') => h('button', { class: `p-btn small ${cls}`, type: 'button', onclick: async () => {
+        if (confirmText && !confirm(confirmText)) return
+        const out = await guarded(() => callAdmin(action, { client_id: id }), codeCard)
+        if (action === 'admin_new_code') drawCode(out); else reload()
+      } }, label)
+      const hasActive = code.state !== 'none'
+      codeCard.replaceChildren(
+        h('h2', { class: 'a-h2' }, "Code d'accès"),
+        fresh ? h('div', {},
+          h('p', {}, h('strong', {}, 'Nouveau code. Copiez-le maintenant : il ne sera plus affiché.')),
+          h('div', { class: 'a-actions' }, h('span', { class: 'a-code' }, fresh.code), copyButton(() => fresh.code, 'Copier le code')),
+          h('p', { class: 'a-muted' }, `Valide jusqu'au ${fmt(fresh.expires_at, false)}. L'ancien code (s'il y en avait un) ne fonctionne plus.`),
+          h('label', { class: 'p-label', for: 'msg' }, `Message à envoyer (${client.lang === 'en' ? 'anglais' : 'français'})`),
+          h('textarea', { class: 'p-input a-message', id: 'msg', readonly: true }, shareMessage(client, fresh.code, fresh.expires_at)),
+          h('div', { class: 'a-actions', style: 'margin-top:8px' },
+            copyButton(() => shareMessage(client, fresh.code, fresh.expires_at), 'Copier le message'),
+            client.email ? h('a', { class: 'p-btn small ghost',
+              href: `mailto:${client.email}?subject=${encodeURIComponent(client.lang === 'en' ? 'Your documents – client portal' : 'Vos documents – portail client')}&body=${encodeURIComponent(shareMessage(client, fresh.code, fresh.expires_at))}` }, 'Ouvrir dans mon courriel') : null,
+            h('button', { class: 'p-btn small', type: 'button', onclick: reload }, 'Terminé'),
+          ),
+        ) : h('div', {},
+          h('p', {}, codePill(code), code.state !== 'none' ? h('span', { class: 'a-muted' }, `  Créé le ${fmt(code.created_at, false)}, valide jusqu'au ${fmt(code.expires_at, false)}`) : null),
+          h('p', { class: 'a-muted' }, 'Un seul code par client, valide 120 jours. Le code complet n’est montré qu’une fois : pour le renvoyer, générez-en un nouveau.'),
+          h('div', { class: 'a-actions' },
+            act(hasActive ? 'Générer un nouveau code' : 'Générer un code', 'admin_new_code',
+              hasActive ? "L'ancien code cessera de fonctionner. Continuer?" : null, ''),
+            hasActive ? act('Prolonger de 120 jours', 'admin_extend_code') : null,
+            hasActive ? act('Désactiver le code', 'admin_revoke_code', 'Le client ne pourra plus accéder au portail. Continuer?', 'danger') : null,
+          ),
+        ),
+      )
+    }
+    drawCode()
+
+    // Documents card
+    const titleIn = h('input', { class: 'p-input', id: 'd-title', placeholder: 'ex. Évaluation – 123 rue Principale' })
+    const kindIn = h('select', { class: 'p-input', id: 'd-kind' }, h('option', { value: 'valuation' }, 'Évaluation de prix'), h('option', { value: 'other' }, 'Autre document'))
+    const fileIn = h('input', { class: 'p-input', id: 'd-file', type: 'file', accept: '.pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx' })
+    const upBtn = h('button', { class: 'p-btn', type: 'submit' }, 'Ajouter le document')
+    const docsCard = h('div', { class: 'a-card' })
+    const upForm = h('form', { onsubmit: async (ev) => {
+      ev.preventDefault()
+      docsCard.querySelectorAll('.p-error').forEach((n) => n.remove())
+      const file = fileIn.files[0]
+      if (!file) return docsCard.prepend(errorBox({ code: 'Choisissez un fichier.' }))
+      if (file.size > 50 * 1024 * 1024) return docsCard.prepend(errorBox({ code: 'upload_failed' }))
+      upBtn.disabled = true; upBtn.textContent = 'Téléversement…'
+      try {
+        await guarded(async () => {
+          const { upload_url, path } = await callAdmin('admin_upload_url', { client_id: id, file_name: file.name })
+          await uploadToSignedUrl(upload_url, file)
+          await callAdmin('admin_add_document', {
+            client_id: id, path, title: titleIn.value.trim() || file.name.replace(/\.[^.]+$/, ''),
+            kind: kindIn.value, file_name: file.name, content_type: file.type, size_bytes: file.size,
+          })
+        }, docsCard)
+        reload()
+      } catch { /* shown by guarded */ } finally { upBtn.disabled = false; upBtn.textContent = 'Ajouter le document' }
+    } },
+      h('div', { class: 'a-row' },
+        h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'd-title' }, 'Titre affiché au client'), titleIn),
+        h('div', { class: 'a-field', style: 'flex:0 1 200px' }, h('label', { class: 'p-label', for: 'd-kind' }, 'Type'), kindIn)),
+      h('div', { class: 'a-row' },
+        h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'd-file' }, 'Fichier (PDF de préférence, 50 Mo max)'), fileIn),
+        h('div', { class: 'a-field', style: 'flex:0 0 auto' }, upBtn)),
+    )
+    docsCard.append(
+      h('h2', { class: 'a-h2' }, 'Documents partagés'),
+      documents.length ? h('table', { class: 'a-table', style: 'margin-bottom:20px' },
+        h('tbody', {}, documents.map((d) => h('tr', {},
+          h('td', {}, h('strong', {}, d.title), h('br'), h('span', { class: 'a-muted' },
+            `${d.kind === 'valuation' ? 'Évaluation' : 'Document'} · ${d.file_name || ''} ${fmtSize(d.size_bytes)} · ajouté le ${fmt(d.created_at, false)}`)),
+          h('td', { style: 'text-align:right;white-space:nowrap' },
+            h('button', { class: 'p-btn small ghost', type: 'button', onclick: async () => {
+              const w = window.open('', '_blank')
+              try { const { url } = await callAdmin('admin_preview_document', { document_id: d.id }); if (w) { w.opener = null; w.location.href = url } }
+              catch (e) { if (w) w.close(); docsCard.prepend(errorBox(e)) }
+            } }, 'Aperçu'), ' ',
+            h('button', { class: 'p-btn small danger', type: 'button', onclick: async () => {
+              if (!confirm(`Supprimer « ${d.title} »? Le client ne le verra plus.`)) return
+              await guarded(() => callAdmin('admin_delete_document', { document_id: d.id }), docsCard)
+              reload()
+            } }, 'Supprimer')),
+        ))),
+      ) : h('p', { class: 'a-muted' }, 'Aucun document pour l’instant.'),
+      upForm,
+    )
+
+    // Activity card
+    const statusPill = (s) => !s ? h('span', { class: 'a-muted' }, '—')
+      : s === 'ok' ? h('span', { class: 'a-pill ok' }, '✓')
+      : s.startsWith('skipped') ? h('span', { class: 'a-pill', title: s }, 'non envoyé')
+      : h('span', { class: 'a-pill bad', title: s }, 'erreur')
+    const logCard = h('div', { class: 'a-card' },
+      h('h2', { class: 'a-h2' }, 'Activité'),
+      log.length ? h('div', { class: 'a-scroll' }, h('table', { class: 'a-table' },
+        h('thead', {}, h('tr', {}, ['Quand', 'Action', 'Note Bigin', 'Courriel'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, log.map((l) => h('tr', {},
+          h('td', { style: 'white-space:nowrap' }, fmt(l.created_at)),
+          h('td', {}, l.event === 'login' ? 'Connexion' : `A ouvert « ${l.document_title || 'document'} »`,
+            !l.notified ? h('span', { class: 'a-muted' }, ' (déjà avisé dans cette session)') : null),
+          h('td', {}, l.notified ? statusPill(l.bigin_status) : '—'),
+          h('td', {}, l.notified ? statusPill(l.email_status) : '—'),
+        ))),
+      )) : h('p', { class: 'a-muted' }, 'Aucune connexion pour l’instant.'),
+    )
+
+    app.replaceChildren(
+      h('button', { class: 'a-back', type: 'button', onclick: () => go('#/') }, '← Tous les clients'),
+      h('h1', { class: 'a-h1' }, name),
+      codeCard,
+      docsCard,
+      clientForm(client, (_saved, form) => { form.append(h('p', { class: 'p-notice' }, 'Enregistré ✓')); setTimeout(reload, 800) }),
+      logCard,
+    )
+  }
+
+  // ── ROUTER ──
+  function go(hash) { if (location.hash === hash) route(); else location.hash = hash }
+
+  async function route() {
+    if (!(await adminToken())) return renderLogin()
+    signoutLink.hidden = false
+    const m = location.hash.match(/^#\/client\/([0-9a-f-]{36})$/i)
+    try {
+      if (m) await renderClient(m[1])
+      else if (location.hash === '#/new') renderNew()
+      else await renderList()
+    } catch { /* error already shown */ }
+  }
+
+  signoutLink.addEventListener('click', (e) => { e.preventDefault(); adminSignOut(); location.hash = ''; renderLogin() })
+  window.addEventListener('hashchange', route)
+  route()
+</script>

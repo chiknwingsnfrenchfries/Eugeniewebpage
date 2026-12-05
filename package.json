@@ -9,7 +9,10 @@
     "preview": "astro preview",
     "lint": "oxlint",
     "build:landing": "astro build --config astro.landing.config.mjs",
-    "preview:landing": "astro preview --config astro.landing.config.mjs"
+    "preview:landing": "astro preview --config astro.landing.config.mjs",
+    "build:portal": "astro build --config astro.portal.config.mjs",
+    "preview:portal": "astro preview --config astro.portal.config.mjs",
+    "dev:portal": "astro dev --config astro.portal.config.mjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",

@@ -4,12 +4,13 @@ Static site built with [Astro](https://astro.build). Every page is a real HTML f
 URL, in French and English, so search engines and AI assistants can read it without running
 JavaScript. Deployed to GitHub Pages by `.github/workflows/deploy-pages.yml` on every push to `main`.
 
-## Two sites from one repo
+## Three sites from one repo
 
 | Site | Build | Output | Hosting |
 |---|---|---|---|
 | eugeniedo.com | `npm run build` | `dist/` | GitHub Pages (workflow on push to `main`) |
 | landing1.eugeniedo.com (ads landing page, noindex) | `npm run build:landing` | `dist-landing/` | Cloudflare Pages project `landing1-eugeniedo`, connected to this repo |
+| client.eugeniedo.com (client portal, noindex) | `npm run build:portal` | `dist-portal/` | Cloudflare Pages project `client-eugeniedo`, connected to this repo |
 
 The ads landing page's routes are in `src-landing/pages/` (config: `astro.landing.config.mjs`,
 static files: `public-landing/`). Its content is the same component as the indexed
@@ -35,6 +36,76 @@ this is Pages rather than a Worker: Workers custom domains need the DNS on Cloud
 Each push to the production branch redeploys. Response headers (noindex, caching) come from
 `public-landing/_headers`.
 
+## Client portal (client.eugeniedo.com)
+
+Eugénie shares price valuations (and any other document) with a client. The client enters a
+code, with no username or password. Every login and every document opened is:
+
+1. saved in `portal_access_log` in Supabase (the permanent record),
+2. added as a **Note on the client's Bigin contact**,
+3. **emailed to Eugénie** (`PORTAL_NOTIFY_EMAIL`, default contact@eugeniedo.com),
+4. sent to RudderStack as a server-side event (`Client Portal Login`, `Client Portal Document Opened`).
+
+Steps 2–4 run on the server after the client gets their page, so an ad blocker or a slow
+Bigin never loses or delays a record. A document opened twice in the same session is logged twice
+but notified once. The portal page loads no tracking scripts.
+
+| Piece | Where |
+|---|---|
+| Client page (FR `/`, EN `/en/`) | `src-portal/components/ClientPortal.astro`, copy in `src-portal/lib/copy.js` |
+| Admin for Eugénie (`/admin/`) | `src-portal/pages/admin/index.astro` |
+| Calls to the backend | `src-portal/lib/portal-api.js` |
+| Backend (codes, sessions, files, Bigin, email, RudderStack, admin) | `supabase/functions/client-portal/index.ts` |
+| Tables + private storage bucket | `supabase/migrations/20261205000000_client_portal.sql` |
+| Security headers (noindex, CSP) | `public-portal/_headers` |
+
+Rules: one code per client (`XXXX-XXXX-XXXX`, letters and digits that can't be misread), valid
+**120 days**, can be extended or turned off. Only a keyed hash of the code is stored, so Eugénie
+sees a code once, when she generates it. To re-send a code she generates a new one, and the old one
+stops working. A correct code opens a 2-hour session, and files are served through links that last
+2 minutes. After 5 wrong codes from one IP in 15 minutes, logins are paused for that IP; after 200
+wrong codes overall in 15 minutes, for everyone. The client needs to exist in Bigin already: the admin
+links each portal client to their Bigin contact (search by email or name).
+
+### Setup, once
+
+1. **Database.** Supabase → SQL Editor: run `supabase/migrations/20261205000000_client_portal.sql`.
+2. **Eugénie's admin login.** Supabase → Authentication → Users → Add user → contact@eugeniedo.com,
+   with a strong password, "Auto confirm" on. Then under Authentication → Sign In / Providers, turn off
+   "Allow new users to sign up" (nothing else on the sites uses Supabase Auth). Only emails listed in
+   `PORTAL_ADMIN_EMAILS` (default contact@eugeniedo.com) can use the admin, even with a valid login.
+3. **Zoho (Bigin) API access.** In the Zoho API console for the account's data center
+   (api-console.zoho.com, or the `.ca` / `.eu` one if Bigin is opened on that domain):
+   *Self Client* → *Generate Code* with scope
+   `ZohoBigin.modules.contacts.READ,ZohoBigin.modules.notes.CREATE` → exchange it within its time limit:
+   ```
+   curl -X POST "https://accounts.zoho.com/oauth/v2/token" \
+     -d grant_type=authorization_code -d client_id=… -d client_secret=… -d code=…
+   ```
+   Keep the `refresh_token` from the answer.
+4. **Secrets.** Supabase → Edge Functions → Secrets:
+
+   | Secret | Value |
+   |---|---|
+   | `PORTAL_CODE_PEPPER` | output of `openssl rand -hex 32`. **Never change it**: every code and session would stop working. |
+   | `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` | from step 3 |
+   | `ZOHO_ACCOUNTS_URL` | only if not `.com`, e.g. `https://accounts.zohocloud.ca` |
+   | `RUDDERSTACK_WRITE_KEY` | write key of an **HTTP API** source in RudderStack (optional) |
+   | `PORTAL_NOTIFY_EMAIL`, `PORTAL_ADMIN_EMAILS` | optional, default contact@eugeniedo.com |
+   | `RESEND_API_KEY` | already set for `send-lead-email` |
+
+5. **Edge Function.** `supabase functions deploy client-portal --no-verify-jwt`, or create the
+   function `client-portal` in the dashboard, paste `index.ts`, and turn **off** "Enforce JWT
+   verification" (the function checks codes and the admin login itself).
+6. **Cloudflare Pages.** New project **client-eugeniedo** from this repo:
+   build command `npm run build:portal`, output `dist-portal`, `NODE_VERSION` = `22`,
+   production branch `main`, custom domain `client.eugeniedo.com`.
+   DNS at Squarespace: CNAME `client` → `client-eugeniedo.pages.dev`.
+7. **Test.** In `/admin/`, create a test client linked to a test Bigin contact, upload a PDF,
+   generate a code, then log in on `/` with it and open the PDF. Check that the note is in Bigin and the email arrived.
+   The admin's client page shows how the Bigin note and the email went for every event. Hover
+   "erreur" to see the reason.
+
 ## Run / build
 
 ```
@@ -52,9 +123,9 @@ src/lib/seo.js           <title> and meta description per page and language
 src/lib/i18n.js          all page copy, FR + EN
 src/lib/schema.js        structured data (RealEstateAgent) shown to search engines
 src/lib/flags.js         SHOW_REVIEWS
-src/lib/supabase.js      supabaseInsert() used by the forms
+src/lib/supabase.js      supabaseInsert() used by the forms (+ the project URL/key, also used by the portal)
 supabase/migrations/     SQL for the leads/newsletter tables (run in the Supabase SQL editor)
-supabase/functions/      send-lead-email Edge Function (deploy by pasting into Supabase)
+supabase/functions/      send-lead-email and client-portal Edge Functions (deploy by pasting into Supabase)
 src/layouts/Base.astro   <head>, nav, footer, CSS (imported in the original cascade order)
 src/components/          Nav, Footer, Newsletter, InstagramFeed, Tracking, FadeUp
 src/views/               one file per page type (Placeholder.astro: empty privacy + terms pages)

@@ -1,0 +1,182 @@
+---
+// The client-facing page: code entry, then the client's documents.
+import PortalLayout from './PortalLayout.astro'
+import { COPY, PHONE_DISPLAY, PHONE_TEL } from '../lib/copy.js'
+
+const { lang = 'fr' } = Astro.props
+const t = COPY[lang]
+const strings = {
+  hello: t.hello, open: t.open, opening: t.opening, added: t.added, kinds: t.kinds,
+  validUntil: t.validUntil, submit: t.submit, submitting: t.submitting, errors: t.errors, dateLocale: t.dateLocale,
+}
+---
+<PortalLayout title={t.title} htmlLang={t.htmlLang}>
+  <header class="p-top">
+    <a class="p-brand" href="https://eugeniedo.com/">Eugénie Do <span>· RE/MAX Platine</span></a>
+    <nav class="p-top-links"><a href={t.otherLang.href} lang={lang === 'fr' ? 'en' : 'fr'}>{t.otherLang.label}</a></nav>
+  </header>
+
+  <main class="p-main" id="portal" data-strings={JSON.stringify(strings)}>
+    <!-- Step 1: code -->
+    <section class="p-card" id="login-view">
+      <div class="p-head">
+        <img src="/assets/eugenie-headshot-160.webp" alt="" width="64" height="64" />
+        <div>
+          <p class="p-eyebrow">{t.eyebrow}</p>
+          <h1 class="p-h1">{t.heading}</h1>
+        </div>
+      </div>
+      <p class="p-intro">{t.intro}</p>
+      <form id="login-form" novalidate>
+        <label class="p-label" for="code">{t.codeLabel}</label>
+        <input class="p-input code" id="code" name="code" type="text" inputmode="text"
+          autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"
+          placeholder="XXXX-XXXX-XXXX" maxlength="14" required aria-describedby="login-error" />
+        <button class="p-btn block" type="submit" id="login-btn">{t.submit}</button>
+        <p class="p-error" id="login-error" role="alert" hidden></p>
+      </form>
+      <p class="p-fine">{t.privacy}</p>
+      <p class="p-fine">{t.noCode} <a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a>.</p>
+    </section>
+
+    <!-- Step 2: documents -->
+    <section class="p-card" id="docs-view" hidden>
+      <div class="p-head">
+        <img src="/assets/eugenie-headshot-160.webp" alt="" width="64" height="64" />
+        <div>
+          <p class="p-eyebrow">{t.yourDocs}</p>
+          <h1 class="p-h1" id="hello"></h1>
+        </div>
+      </div>
+      <ul class="p-docs" id="doc-list"></ul>
+      <p class="p-empty" id="doc-empty" hidden>{t.empty}</p>
+      <p class="p-error" id="docs-error" role="alert" hidden></p>
+      <div class="p-foot">
+        <span class="p-fine" id="valid-until" style="margin:0"></span>
+        <button class="p-btn ghost small" type="button" id="logout-btn">{t.logout}</button>
+      </div>
+      <p class="p-fine">{t.questions} <a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a>.</p>
+    </section>
+  </main>
+</PortalLayout>
+
+<script>
+  import { callPortal } from '../lib/portal-api.js'
+
+  const root = document.getElementById('portal')
+  const S = JSON.parse(root.dataset.strings)
+  const TOKEN_KEY = 'portal-session'
+  const EXP_KEY = 'portal-code-expires'
+
+  const $ = (id) => document.getElementById(id)
+  const loginView = $('login-view'), docsView = $('docs-view')
+  const form = $('login-form'), input = $('code'), btn = $('login-btn'), loginError = $('login-error')
+
+  const errorText = (code) => S.errors[code] || S.errors.default
+  const fmtDate = (iso) => new Date(iso).toLocaleDateString(S.dateLocale, { year: 'numeric', month: 'long', day: 'numeric' })
+
+  function showError(el, code) {
+    el.textContent = errorText(code)
+    el.hidden = false
+  }
+
+  // Format as XXXX-XXXX-XXXX while typing.
+  input.addEventListener('input', () => {
+    const raw = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)
+    input.value = raw.match(/.{1,4}/g)?.join('-') ?? ''
+    loginError.hidden = true
+  })
+
+  function showLogin(errCode) {
+    sessionStorage.removeItem(TOKEN_KEY)
+    docsView.hidden = true
+    loginView.hidden = false
+    if (errCode) showError(loginError, errCode)
+    input.focus()
+  }
+
+  function renderDocs(client, documents) {
+    $('hello').textContent = `${S.hello}, ${client.first_name}`
+    const list = $('doc-list')
+    list.replaceChildren()
+    for (const d of documents) {
+      const li = document.createElement('li')
+      li.className = 'p-doc'
+      const info = document.createElement('div')
+      const title = document.createElement('p')
+      title.className = 'p-doc-title'
+      title.textContent = d.title
+      const meta = document.createElement('p')
+      meta.className = 'p-doc-meta'
+      meta.textContent = `${S.kinds[d.kind] || S.kinds.other} · ${S.added} ${fmtDate(d.created_at)}`
+      info.append(title, meta)
+      const open = document.createElement('button')
+      open.type = 'button'
+      open.className = 'p-btn small'
+      open.textContent = S.open
+      open.addEventListener('click', () => openDoc(d.id, open))
+      li.append(info, open)
+      list.append(li)
+    }
+    $('doc-empty').hidden = documents.length > 0
+    const exp = sessionStorage.getItem(EXP_KEY)
+    $('valid-until').textContent = exp ? `${S.validUntil} ${fmtDate(exp)}.` : ''
+    loginView.hidden = true
+    docsView.hidden = false
+  }
+
+  async function openDoc(id, button) {
+    $('docs-error').hidden = true
+    // Open the tab now, inside the click, so pop-up blockers allow it; fill it in once the link is ready.
+    const win = window.open('', '_blank')
+    button.disabled = true
+    button.textContent = S.opening
+    try {
+      const { url } = await callPortal('open', { token: sessionStorage.getItem(TOKEN_KEY), document_id: id })
+      if (win) { win.opener = null; win.location.href = url } else { window.location.href = url }
+    } catch (e) {
+      if (win) win.close()
+      if (e.code === 'session_expired') return showLogin('session_expired')
+      showError($('docs-error'), e.code)
+    } finally {
+      button.disabled = false
+      button.textContent = S.open
+    }
+  }
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault()
+    loginError.hidden = true
+    const code = input.value.replace(/[^A-Za-z0-9]/g, '')
+    if (code.length !== 12) return showError(loginError, 'invalid_code')
+    btn.disabled = true
+    btn.textContent = S.submitting
+    try {
+      const out = await callPortal('login', { code })
+      sessionStorage.setItem(TOKEN_KEY, out.token)
+      sessionStorage.setItem(EXP_KEY, out.code_expires_at)
+      input.value = ''
+      renderDocs(out.client, out.documents)
+    } catch (e) {
+      showError(loginError, e.code)
+    } finally {
+      btn.disabled = false
+      btn.textContent = S.submit
+    }
+  })
+
+  $('logout-btn').addEventListener('click', () => {
+    const token = sessionStorage.getItem(TOKEN_KEY)
+    sessionStorage.removeItem(EXP_KEY)
+    showLogin()
+    if (token) callPortal('logout', { token }).catch(() => {})
+  })
+
+  // Back on the page within the same tab: restore the session without a new login.
+  const saved = sessionStorage.getItem(TOKEN_KEY)
+  if (saved) {
+    callPortal('documents', { token: saved })
+      .then((out) => renderDocs(out.client, out.documents))
+      .catch((e) => showLogin(e.code === 'session_expired' ? 'session_expired' : undefined))
+  }
+</script>
