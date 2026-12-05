@@ -32,9 +32,20 @@ export async function callPortal(action, payload = {}, accessToken) {
   return out
 }
 
-// ── Admin login (Supabase Auth, email + password) ─────────────────────────
+// ── Admin login (Supabase Auth: email + password, reset by email) ────────
 
 const AUTH_KEY = 'portal-admin-auth'
+
+function storeAuth(out) {
+  const auth = {
+    access_token: out.access_token,
+    refresh_token: out.refresh_token,
+    expires_at: Date.now() + (Number(out.expires_in) || 3600) * 1000,
+    email: out.user?.email,
+  }
+  localStorage.setItem(AUTH_KEY, JSON.stringify(auth))
+  return auth
+}
 
 async function authRequest(grant, body) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${grant}`, {
@@ -44,14 +55,44 @@ async function authRequest(grant, body) {
   })
   const out = await res.json().catch(() => ({}))
   if (!res.ok || !out.access_token) throw new PortalError('admin_login_failed', res.status)
-  const auth = {
-    access_token: out.access_token,
-    refresh_token: out.refresh_token,
-    expires_at: Date.now() + (out.expires_in ?? 3600) * 1000,
-    email: out.user?.email,
-  }
-  localStorage.setItem(AUTH_KEY, JSON.stringify(auth))
-  return auth
+  return storeAuth(out)
+}
+
+// "Forgot password": Supabase emails a link back to `redirectTo`. The answer is the same
+// whether or not the address has an account.
+export async function requestPasswordReset(email, redirectTo) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON },
+    body: JSON.stringify({ email }),
+  })
+  if (res.status === 429) throw new PortalError('too_many_emails', 429)
+  if (!res.ok && res.status >= 500) throw new PortalError('reset_failed', res.status)
+}
+
+// The reset link lands on the admin with the session in the URL fragment:
+// #access_token=…&refresh_token=…&expires_in=…&type=recovery (or #error=…&error_description=…).
+// Returns 'recovery', an error code, or null; the fragment is removed from the address bar.
+export function consumeAuthRedirect() {
+  const hash = location.hash.slice(1)
+  if (!/(^|&)(access_token|error)=/.test(hash)) return null
+  const p = new URLSearchParams(hash)
+  history.replaceState(null, '', location.pathname + location.search)
+  if (p.get('error')) return p.get('error_code') || 'reset_link_invalid'
+  storeAuth({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_in: p.get('expires_in') })
+  return p.get('type') === 'recovery' ? 'recovery' : null
+}
+
+export async function updatePassword(password) {
+  const token = await adminToken()
+  if (!token) throw new PortalError('admin_login_required', 401)
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON, 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({ password }),
+  })
+  const out = await res.json().catch(() => ({}))
+  if (!res.ok) throw new PortalError(out.error_code || out.code || 'password_update_failed', res.status, out.msg || out.message)
 }
 
 export const adminSignIn = (email, password) => authRequest('password', { email, password })

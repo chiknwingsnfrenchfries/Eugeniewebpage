@@ -27,3 +27,4 @@ dist-ssr
 .astro
 dist-landing
 dist-portal
+dist-admin

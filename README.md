@@ -4,13 +4,14 @@ Static site built with [Astro](https://astro.build). Every page is a real HTML f
 URL, in French and English, so search engines and AI assistants can read it without running
 JavaScript. Deployed to GitHub Pages by `.github/workflows/deploy-pages.yml` on every push to `main`.
 
-## Three sites from one repo
+## Four sites from one repo
 
 | Site | Build | Output | Hosting |
 |---|---|---|---|
 | eugeniedo.com | `npm run build` | `dist/` | GitHub Pages (workflow on push to `main`) |
 | landing1.eugeniedo.com (ads landing page, noindex) | `npm run build:landing` | `dist-landing/` | Cloudflare Pages project `landing1-eugeniedo`, connected to this repo |
 | client.eugeniedo.com (client portal, noindex) | `npm run build:portal` | `dist-portal/` | Cloudflare Pages project `client-eugeniedo`, connected to this repo |
+| admin.eugeniedo.com (Eugénie's portal admin, noindex) | `npm run build:admin` | `dist-admin/` | Cloudflare Pages project `admin-eugeniedo`, connected to this repo |
 
 The ads landing page's routes are in `src-landing/pages/` (config: `astro.landing.config.mjs`,
 static files: `public-landing/`). Its content is the same component as the indexed
@@ -53,11 +54,24 @@ but notified once. The portal page loads no tracking scripts.
 | Piece | Where |
 |---|---|
 | Client page (FR `/`, EN `/en/`) | `src-portal/components/ClientPortal.astro`, copy in `src-portal/lib/copy.js` |
-| Admin for Eugénie (`/admin/`) | `src-portal/pages/admin/index.astro` |
+| Admin for Eugénie (admin.eugeniedo.com) | `src-admin/pages/index.astro` (reuses `src-portal` layout, styles, API helper) |
 | Calls to the backend | `src-portal/lib/portal-api.js` |
 | Backend (codes, sessions, files, Bigin, email, RudderStack, admin) | `supabase/functions/client-portal/index.ts` |
 | Tables + private storage bucket | `supabase/migrations/20261205000000_client_portal.sql` |
 | Security headers (noindex, CSP) | `public-portal/_headers` |
+
+**Sending a code.** Eugénie writes her own email with a summary of the valuation. When she
+generates a code, the admin gives her a block to paste at the end of it: a "Voir mon évaluation"
+button, plus the code written out. The button links to `client.eugeniedo.com/#code=…`. The code is
+after the `#`, which browsers never send to a server, so it stays out of server logs, and the page
+removes it from the address bar. The link only **fills the code in**: the client still clicks
+"Accéder". Email security scanners (Outlook, Gmail) open links on their own, and an automatic
+login would put false "client logged in" notes in Bigin. A client who types the address on
+another device can still use the code.
+
+**Eugénie's login** (admin.eugeniedo.com) is a real email and password (Supabase Auth), with
+"Mot de passe oublié?" (reset link by email) and "Mot de passe" (change it while logged in).
+The admin is on its own domain so its login never shares a browser origin with the client pages.
 
 Rules: one code per client (`XXXX-XXXX-XXXX`, letters and digits that can't be misread), valid
 **120 days**, can be extended or turned off. Only a keyed hash of the code is stored, so Eugénie
@@ -70,10 +84,20 @@ links each portal client to their Bigin contact (search by email or name).
 ### Setup, once
 
 1. **Database.** Supabase → SQL Editor: run `supabase/migrations/20261205000000_client_portal.sql`.
-2. **Eugénie's admin login.** Supabase → Authentication → Users → Add user → contact@eugeniedo.com,
-   with a strong password, "Auto confirm" on. Then under Authentication → Sign In / Providers, turn off
-   "Allow new users to sign up" (nothing else on the sites uses Supabase Auth). Only emails listed in
-   `PORTAL_ADMIN_EMAILS` (default contact@eugeniedo.com) can use the admin, even with a valid login.
+2. **Eugénie's admin login.** Supabase → Authentication:
+   - Users → Add user → contact@eugeniedo.com, "Auto confirm" on. She can set her own password
+     afterwards with "Mot de passe oublié?".
+   - Sign In / Providers: turn off "Allow new users to sign up" (nothing else on the sites uses
+     Supabase Auth). Only emails in `PORTAL_ADMIN_EMAILS` (default contact@eugeniedo.com) can use
+     the admin, even with a valid login.
+   - URL Configuration → Redirect URLs: add `https://admin.eugeniedo.com/` (where the reset link
+     lands). Also add `https://*.admin-eugeniedo.pages.dev/` to test on preview deployments.
+   - **SMTP Settings: required for password resets.** Supabase's built-in mailer only sends to
+     the project's team members, a few emails an hour. Use Resend, which already sends the site's
+     emails: host `smtp.resend.com`, port `465`, user `resend`, password = a Resend API key,
+     sender `allo@mail.eugeniedo.com`, name `Eugénie Do`.
+   - Email Templates → Reset Password: optionally put the text in French. Keep `{{ .ConfirmationURL }}`.
+   - Password policy: minimum length 12 (the admin asks for 12 as well).
 3. **Zoho (Bigin) API access.** In the Zoho API console for the account's data center
    (api-console.zoho.com, or the `.ca` / `.eu` one if Bigin is opened on that domain):
    *Self Client* → *Generate Code* with scope
@@ -101,8 +125,11 @@ links each portal client to their Bigin contact (search by email or name).
    build command `npm run build:portal`, output `dist-portal`, `NODE_VERSION` = `22`,
    production branch `main`, custom domain `client.eugeniedo.com`.
    DNS at Squarespace: CNAME `client` → `client-eugeniedo.pages.dev`.
-7. **Test.** In `/admin/`, create a test client linked to a test Bigin contact, upload a PDF,
-   generate a code, then log in on `/` with it and open the PDF. Check that the note is in Bigin and the email arrived.
+   Then a second project **admin-eugeniedo**, same settings except build command
+   `npm run build:admin`, output `dist-admin`, custom domain `admin.eugeniedo.com`,
+   CNAME `admin` → `admin-eugeniedo.pages.dev`.
+7. **Test.** On admin.eugeniedo.com, use "Mot de passe oublié?" once to check the reset email arrives. Then create a test client linked to a test Bigin contact, upload a PDF,
+   generate a code, paste the block into an email to yourself, click the button, then "Accéder", and open the PDF. Check that the note is in Bigin and the email arrived.
    The admin's client page shows how the Bigin note and the email went for every event. Hover
    "erreur" to see the reason.
 

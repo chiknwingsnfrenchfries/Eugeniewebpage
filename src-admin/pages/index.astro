@@ -1,14 +1,15 @@
 ---
-// client.eugeniedo.com/admin/ — Eugénie's admin: clients, access codes, documents, activity.
-// Login: Supabase Auth (email + password); the Edge Function also checks the
-// email against PORTAL_ADMIN_EMAILS.
-import PortalLayout from '../../components/PortalLayout.astro'
+// admin.eugeniedo.com — Eugénie's admin: clients, access codes, documents, activity.
+// Login: Supabase Auth (email + password, "forgot password" by email); the Edge Function also
+// checks the email against PORTAL_ADMIN_EMAILS.
+import PortalLayout from '../../src-portal/components/PortalLayout.astro'
 ---
 <PortalLayout title="Admin – Portail client" bodyClass="admin">
   <header class="p-top">
-    <a class="p-brand" href="/admin/">Portail client <span>· admin</span></a>
+    <a class="p-brand" href="/">Portail client <span>· admin</span></a>
     <nav class="p-top-links">
-      <a href="/" target="_blank" rel="noopener">Voir le portail</a>
+      <a href="https://client.eugeniedo.com/" target="_blank" rel="noopener">Voir le portail</a>
+      <a href="#/password" id="password-link" hidden>Mot de passe</a>
       <a href="#" id="signout" hidden>Se déconnecter</a>
     </nav>
   </header>
@@ -16,10 +17,15 @@ import PortalLayout from '../../components/PortalLayout.astro'
 </PortalLayout>
 
 <script>
-  import { callAdmin, adminSignIn, adminSignOut, adminToken, uploadToSignedUrl } from '../../lib/portal-api.js'
+  import {
+    callAdmin, adminSignIn, adminSignOut, adminToken, uploadToSignedUrl,
+    requestPasswordReset, consumeAuthRedirect, updatePassword,
+  } from '../../src-portal/lib/portal-api.js'
 
   const app = document.getElementById('app')
   const signoutLink = document.getElementById('signout')
+  const passwordLink = document.getElementById('password-link')
+  const MIN_PASSWORD = 12
   const PORTAL_URL = { fr: 'https://client.eugeniedo.com/', en: 'https://client.eugeniedo.com/en/' }
 
   // ── tiny DOM helper (text only, never innerHTML) ──
@@ -51,6 +57,13 @@ import PortalLayout from '../../components/PortalLayout.astro'
     upload_failed: "Le téléversement a échoué. Vérifiez le type de fichier (PDF, image, Word, Excel) et la taille (50 Mo max).",
     file_missing: "Le fichier n'a pas été reçu. Réessayez.",
     network: 'Connexion impossible.',
+    too_many_emails: 'Trop de demandes. Attendez quelques minutes avant de redemander un lien.',
+    reset_failed: "Le courriel n'a pas pu être envoyé. Réessayez plus tard.",
+    otp_expired: 'Ce lien de réinitialisation a expiré ou a déjà servi. Demandez-en un nouveau.',
+    reset_link_invalid: "Ce lien de réinitialisation n'est pas valide. Demandez-en un nouveau.",
+    same_password: "Le nouveau mot de passe doit être différent de l'ancien.",
+    weak_password: 'Ce mot de passe est trop faible. Choisissez-en un plus long.',
+    password_update_failed: "Le mot de passe n'a pas pu être changé.",
   }
   const errText = (e) => (ERRORS[e.code] || `Erreur : ${e.code || e.message}`) + (e.detail ? ` (${String(e.detail).slice(0, 200)})` : '')
 
@@ -68,6 +81,7 @@ import PortalLayout from '../../components/PortalLayout.astro'
   // ── LOGIN ──
   function renderLogin(err) {
     signoutLink.hidden = true
+    passwordLink.hidden = true
     const email = h('input', { class: 'p-input', id: 'email', type: 'email', autocomplete: 'username', required: true })
     const pw = h('input', { class: 'p-input', id: 'pw', type: 'password', autocomplete: 'current-password', required: true })
     const btn = h('button', { class: 'p-btn block', type: 'submit' }, 'Se connecter')
@@ -83,10 +97,67 @@ import PortalLayout from '../../components/PortalLayout.astro'
       h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'email' }, 'Courriel'), email),
       h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'pw' }, 'Mot de passe'), pw),
       btn,
+      h('p', { style: 'margin:16px 0 0;text-align:center' },
+        h('a', { href: '#', onclick: (e) => { e.preventDefault(); renderForgot(email.value.trim()) } }, 'Mot de passe oublié?')),
       err ? errorBox(err) : null,
     )
     app.replaceChildren(form)
     email.focus()
+  }
+
+  // ── FORGOT / CHANGE PASSWORD ──
+  function renderForgot(prefill = '') {
+    const email = h('input', { class: 'p-input', id: 'email', type: 'email', autocomplete: 'username', required: true, value: prefill })
+    const btn = h('button', { class: 'p-btn block', type: 'submit' }, 'Recevoir un lien par courriel')
+    const form = h('form', { class: 'a-card', style: 'max-width:420px;margin:40px auto', onsubmit: async (ev) => {
+      ev.preventDefault()
+      form.querySelectorAll('.p-error,.p-notice').forEach((n) => n.remove())
+      btn.disabled = true
+      try {
+        await requestPasswordReset(email.value.trim(), location.origin + '/')
+        form.append(h('p', { class: 'p-notice' }, 'Si ce courriel a un compte, un lien pour choisir un nouveau mot de passe vient d’être envoyé. Il est valide une heure.'))
+      } catch (e) { form.append(errorBox(e)) }
+      finally { btn.disabled = false }
+    } },
+      h('h1', { class: 'a-h1' }, 'Mot de passe oublié'),
+      h('p', { class: 'a-muted' }, 'Entrez votre courriel. Vous recevrez un lien pour choisir un nouveau mot de passe.'),
+      h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'email' }, 'Courriel'), email),
+      btn,
+      h('p', { style: 'margin:16px 0 0;text-align:center' }, h('a', { href: '#', onclick: (e) => { e.preventDefault(); renderLogin() } }, '← Retour à la connexion')),
+    )
+    app.replaceChildren(form)
+    email.focus()
+  }
+
+  function renderPassword(fromReset = false) {
+    const pw = h('input', { class: 'p-input', id: 'pw', type: 'password', autocomplete: 'new-password', required: true, minlength: String(MIN_PASSWORD) })
+    const pw2 = h('input', { class: 'p-input', id: 'pw2', type: 'password', autocomplete: 'new-password', required: true })
+    const btn = h('button', { class: 'p-btn block', type: 'submit' }, 'Enregistrer le mot de passe')
+    const form = h('form', { class: 'a-card', style: 'max-width:420px;margin:40px auto', onsubmit: async (ev) => {
+      ev.preventDefault()
+      form.querySelectorAll('.p-error,.p-notice').forEach((n) => n.remove())
+      if (pw.value.length < MIN_PASSWORD) return form.append(errorBox({ code: `Au moins ${MIN_PASSWORD} caractères.` }))
+      if (pw.value !== pw2.value) return form.append(errorBox({ code: 'Les deux mots de passe ne sont pas identiques.' }))
+      btn.disabled = true
+      try {
+        await updatePassword(pw.value)
+        form.replaceChildren(
+          h('h1', { class: 'a-h1' }, 'Mot de passe changé ✓'),
+          h('button', { class: 'p-btn block', type: 'button', onclick: () => go('#/') }, 'Aller aux clients'))
+      } catch (e) {
+        if (e.code === 'admin_login_required') return renderLogin(e)
+        form.append(errorBox(e))
+      } finally { btn.disabled = false }
+    } },
+      h('h1', { class: 'a-h1' }, fromReset ? 'Choisissez un nouveau mot de passe' : 'Changer mon mot de passe'),
+      h('p', { class: 'a-muted' }, `Au moins ${MIN_PASSWORD} caractères. Une courte phrase est plus facile à retenir et plus sûre.`),
+      h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'pw' }, 'Nouveau mot de passe'), pw),
+      h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'pw2' }, 'Confirmer'), pw2),
+      btn,
+      fromReset ? null : h('p', { style: 'margin:16px 0 0;text-align:center' }, h('a', { href: '#/' }, '← Retour')),
+    )
+    app.replaceChildren(form)
+    pw.focus()
   }
 
   // ── CLIENT LIST ──
@@ -210,11 +281,70 @@ import PortalLayout from '../../components/PortalLayout.astro'
   }
 
   // ── CLIENT DETAIL ──
-  function shareMessage(client, code, expiresAt) {
-    const date = new Date(expiresAt).toLocaleDateString(client.lang === 'en' ? 'en-CA' : 'fr-CA', { dateStyle: 'long' })
-    return client.lang === 'en'
-      ? `Hi ${client.first_name},\n\nYour documents are ready. You can view them securely in my client portal:\n\n${PORTAL_URL.en}\nAccess code: ${code}\n\nThis code is valid until ${date}. Please keep it private: it gives access to your documents.\n\nTalk soon,\nEugénie`
-      : `Bonjour ${client.first_name},\n\nVos documents sont prêts. Vous pouvez les consulter en toute sécurité sur mon portail client :\n\n${PORTAL_URL.fr}\nCode d'accès : ${code}\n\nCe code est valide jusqu'au ${date}. Gardez-le pour vous : il donne accès à vos documents.\n\nAu plaisir,\nEugénie`
+  // What Eugénie pastes at the end of her own email (she writes the valuation summary herself).
+  // The link carries the code after "#": browsers never send that part to a server, so the code
+  // stays out of server logs. The client still clicks "Accéder", so an email security scanner that
+  // opens links on its own does not create a login.
+  function shareParts(client, code, expiresAt) {
+    const en = client.lang === 'en'
+    const link = `${PORTAL_URL[en ? 'en' : 'fr']}#code=${code.replace(/-/g, '')}`
+    const date = new Date(expiresAt).toLocaleDateString(en ? 'en-CA' : 'fr-CA', { dateStyle: 'long' })
+    return {
+      link, date,
+      intro: en ? 'To see the full details of your valuation, open my client portal:'
+                : 'Pour consulter tous les détails de votre évaluation, accédez à mon portail client :',
+      button: en ? 'View my valuation' : 'Voir mon évaluation',
+      codeLine: en ? `Your access code: ${code} (valid until ${date})` : `Votre code d'accès : ${code} (valide jusqu'au ${date})`,
+      privacy: en ? 'Please keep this code private: it gives access to your documents.'
+                  : 'Gardez ce code pour vous : il donne accès à vos documents.',
+    }
+  }
+
+  function shareText(p) {
+    return `${p.intro}\n${p.link}\n\n${p.codeLine}\n${p.privacy}`
+  }
+
+  // Same content as HTML with a real button, for pasting into Gmail / Outlook.
+  function shareHtml(p) {
+    const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    return `<p style="margin:0 0 14px">${esc(p.intro)}</p>`
+      + `<p style="margin:0 0 14px"><a href="${esc(p.link)}" style="display:inline-block;background:#9C5B48;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-family:Arial,sans-serif;font-weight:bold;font-size:15px">${esc(p.button)}</a></p>`
+      + `<p style="margin:0 0 4px">${esc(p.codeLine)}</p>`
+      + `<p style="margin:0;color:#6B5A52;font-size:13px">${esc(p.privacy)}</p>`
+  }
+
+  function previewBlock(p) {
+    const box = h('div', { class: 'a-preview', contenteditable: 'false' })
+    box.append(
+      h('p', { style: 'margin:0 0 14px' }, p.intro),
+      h('p', { style: 'margin:0 0 14px' }, h('a', { href: p.link, target: '_blank', rel: 'noopener',
+        style: 'display:inline-block;background:#9C5B48;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-family:Arial,sans-serif;font-weight:bold;font-size:15px' }, p.button)),
+      h('p', { style: 'margin:0 0 4px' }, p.codeLine),
+      h('p', { style: 'margin:0;color:#6B5A52;font-size:13px' }, p.privacy),
+    )
+    return box
+  }
+
+  // Copies rich HTML (button) with a plain-text fallback. Older browsers: select and copy the preview.
+  function copyRichButton(p, previewEl, label) {
+    const b = h('button', { class: 'p-btn small', type: 'button', onclick: async () => {
+      let ok = false
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([shareHtml(p)], { type: 'text/html' }),
+          'text/plain': new Blob([shareText(p)], { type: 'text/plain' }),
+        })])
+        ok = true
+      } catch {
+        const range = document.createRange(); range.selectNodeContents(previewEl)
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range)
+        try { ok = document.execCommand('copy') } catch { ok = false }
+        sel.removeAllRanges()
+      }
+      b.textContent = ok ? 'Copié ✓ Collez-le dans votre courriel' : 'Copie impossible : sélectionnez l’aperçu et copiez-le'
+      setTimeout(() => { b.textContent = label }, 3000)
+    } }, label)
+    return b
   }
 
   function copyButton(getText, label = 'Copier') {
@@ -243,19 +373,25 @@ import PortalLayout from '../../components/PortalLayout.astro'
       const hasActive = code.state !== 'none'
       codeCard.replaceChildren(
         h('h2', { class: 'a-h2' }, "Code d'accès"),
-        fresh ? h('div', {},
-          h('p', {}, h('strong', {}, 'Nouveau code. Copiez-le maintenant : il ne sera plus affiché.')),
-          h('div', { class: 'a-actions' }, h('span', { class: 'a-code' }, fresh.code), copyButton(() => fresh.code, 'Copier le code')),
-          h('p', { class: 'a-muted' }, `Valide jusqu'au ${fmt(fresh.expires_at, false)}. L'ancien code (s'il y en avait un) ne fonctionne plus.`),
-          h('label', { class: 'p-label', for: 'msg' }, `Message à envoyer (${client.lang === 'en' ? 'anglais' : 'français'})`),
-          h('textarea', { class: 'p-input a-message', id: 'msg', readonly: true }, shareMessage(client, fresh.code, fresh.expires_at)),
-          h('div', { class: 'a-actions', style: 'margin-top:8px' },
-            copyButton(() => shareMessage(client, fresh.code, fresh.expires_at), 'Copier le message'),
-            client.email ? h('a', { class: 'p-btn small ghost',
-              href: `mailto:${client.email}?subject=${encodeURIComponent(client.lang === 'en' ? 'Your documents – client portal' : 'Vos documents – portail client')}&body=${encodeURIComponent(shareMessage(client, fresh.code, fresh.expires_at))}` }, 'Ouvrir dans mon courriel') : null,
-            h('button', { class: 'p-btn small', type: 'button', onclick: reload }, 'Terminé'),
-          ),
-        ) : h('div', {},
+        fresh ? (() => {
+          const p = shareParts(client, fresh.code, fresh.expires_at)
+          const preview = previewBlock(p)
+          return h('div', {},
+            h('p', {}, h('strong', {}, 'Nouveau code. Copiez-le maintenant : il ne sera plus affiché.')),
+            h('div', { class: 'a-actions' }, h('span', { class: 'a-code' }, fresh.code), copyButton(() => fresh.code, 'Copier le code')),
+            h('p', { class: 'a-muted' }, `Valide jusqu'au ${fmt(fresh.expires_at, false)}. L'ancien code (s'il y en avait un) ne fonctionne plus.`),
+            h('p', { class: 'p-label', style: 'margin-top:20px' }, `À coller à la fin de votre courriel (${client.lang === 'en' ? 'anglais' : 'français'}), sous votre résumé :`),
+            preview,
+            h('div', { class: 'a-actions', style: 'margin-top:10px' },
+              copyRichButton(p, preview, 'Copier le bouton et le code'),
+              copyButton(() => shareText(p), 'Copier en texte simple'),
+              copyButton(() => p.link, 'Copier le lien seulement'),
+              h('button', { class: 'p-btn small ghost', type: 'button', onclick: reload }, 'Terminé'),
+            ),
+            h('p', { class: 'a-muted', style: 'margin-top:10px' },
+              'Le bouton ouvre le portail avec le code déjà rempli; le client clique sur « Accéder ». Le code est aussi écrit en clair pour qu’il puisse l’entrer sur un autre appareil.'),
+          )
+        })() : h('div', {},
           h('p', {}, codePill(code), code.state !== 'none' ? h('span', { class: 'a-muted' }, `  Créé le ${fmt(code.created_at, false)}, valide jusqu'au ${fmt(code.expires_at, false)}`) : null),
           h('p', { class: 'a-muted' }, 'Un seul code par client, valide 120 jours. Le code complet n’est montré qu’une fois : pour le renvoyer, générez-en un nouveau.'),
           h('div', { class: 'a-actions' },
@@ -358,15 +494,25 @@ import PortalLayout from '../../components/PortalLayout.astro'
   async function route() {
     if (!(await adminToken())) return renderLogin()
     signoutLink.hidden = false
+    passwordLink.hidden = false
     const m = location.hash.match(/^#\/client\/([0-9a-f-]{36})$/i)
     try {
-      if (m) await renderClient(m[1])
+      if (location.hash === '#/password') renderPassword()
+      else if (m) await renderClient(m[1])
       else if (location.hash === '#/new') renderNew()
       else await renderList()
     } catch { /* error already shown */ }
   }
 
   signoutLink.addEventListener('click', (e) => { e.preventDefault(); adminSignOut(); location.hash = ''; renderLogin() })
-  window.addEventListener('hashchange', route)
-  route()
+  // Arriving from the "forgot password" email: the session is in the URL fragment.
+  // Checked on load and on hash changes (the link can open in a tab where the admin is already open).
+  function start() {
+    const redirect = consumeAuthRedirect()
+    if (redirect === 'recovery') { signoutLink.hidden = false; passwordLink.hidden = false; renderPassword(true) }
+    else if (redirect) renderLogin({ code: redirect })
+    else route()
+  }
+  window.addEventListener('hashchange', start)
+  start()
 </script>

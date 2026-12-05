@@ -15,7 +15,7 @@
 // 2–4 run after the response is sent, so a slow Bigin never slows the client down.
 // A document opened again in the same session is logged but not re-notified.
 //
-// Admin side (Eugénie, logged in with Supabase Auth on client.eugeniedo.com/admin/):
+// Admin side (Eugénie, logged in with Supabase Auth on admin.eugeniedo.com):
 //   admin_* actions, see ADMIN ACTIONS below.
 //
 // Deploy: `supabase functions deploy client-portal --no-verify-jwt`, or paste this file into
@@ -61,7 +61,8 @@ const CODE_ALPHABET     = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 const ALLOWED_ORIGINS = [
   /^https:\/\/client\.eugeniedo\.com$/,
-  /^https:\/\/([a-z0-9-]+\.)?client-eugeniedo\.pages\.dev$/,
+  /^https:\/\/admin\.eugeniedo\.com$/,
+  /^https:\/\/([a-z0-9-]+\.)?(client|admin)-eugeniedo\.pages\.dev$/,
   /^http:\/\/localhost(:\d+)?$/,
 ];
 
