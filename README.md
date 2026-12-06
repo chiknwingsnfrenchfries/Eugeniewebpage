@@ -62,12 +62,16 @@ but notified once. The portal page loads no tracking scripts.
 
 **Sending a code.** Eugénie writes her own email with a summary of the valuation. When she
 generates a code, the admin gives her a block to paste at the end of it: a "Voir mon évaluation"
-button, plus the code written out. The button links to `client.eugeniedo.com/#code=…`. The code is
-after the `#`, which browsers never send to a server, so it stays out of server logs, and the page
-removes it from the address bar. The link only **fills the code in**: the client still clicks
-"Accéder". Email security scanners (Outlook, Gmail) open links on their own, and an automatic
-login would put false "client logged in" notes in Bigin. A client who types the address on
-another device can still use the code.
+button, and under it a fallback line with the code ("if the button doesn't work, go to
+client.eugeniedo.com and enter this code"). The button links to `client.eugeniedo.com/#code=…` and
+**logs the client in directly**. The code is after the `#`, which browsers never send to a server,
+and the page removes it from the address bar.
+
+Email security systems (Outlook, Gmail, corporate filters) open links on their own, so a login from
+the button is logged with `via = 'link'` and **notified only when a real person shows up**: the page
+calls `confirm` on the first mouse move, tap, scroll or key, and opening a document also counts.
+A scanner's visit stays in `portal_access_log` with `notified = false`, and the admin shows it as
+"personne n'a bougé sur la page". A code typed by hand (`via = 'typed'`) is notified right away.
 
 **Eugénie's login** (admin.eugeniedo.com) is a real email and password (Supabase Auth), with
 "Mot de passe oublié?" (reset link by email) and "Mot de passe" (change it while logged in).

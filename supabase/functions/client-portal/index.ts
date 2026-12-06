@@ -6,6 +6,7 @@
 //   documents {token}                 → the client's documents (used when the page reloads)
 //   open      {token, document_id}    → short-lived link to the file, logs it
 //   logout    {token}
+//   confirm   {token}                 → a person is on the page: send the notifications of a link login
 //
 // Every login and every document opened is:
 //   1. saved in portal_access_log (the permanent record),
@@ -347,14 +348,34 @@ async function actionLogin(req: Request, body: any) {
   }).select('id').single();
   if (error) throw error;
 
+  // via 'link': the button in Eugénie's email logged in on its own. Email security scanners open
+  // links too, so the Bigin note and the email wait for a sign of a real person (the page calls
+  // `confirm` on the first mouse move, tap, scroll or key, and opening a document also counts).
+  // via 'typed': a person typed the code and clicked, so notify right away.
+  const via = body.via === 'link' ? 'link' : 'typed';
   const documents = await listDocuments(client.id);
   const { data: log } = await db.from('portal_access_log').insert({
-    client_id: client.id, session_id: session.id, event: 'login', ip_hash: ipHash,
-    user_agent: str(req.headers.get('user-agent'), 300), notified: true,
+    client_id: client.id, session_id: session.id, event: 'login', via, ip_hash: ipHash,
+    user_agent: str(req.headers.get('user-agent'), 300), notified: via === 'typed',
   }).select('id').single();
-  if (log) background(notify(log.id, client, 'login', undefined, documents.map((d) => d.title)));
+  if (log && via === 'typed') background(notify(log.id, client, 'login', undefined, documents.map((d) => d.title)));
 
   return { token, client: publicClient(client), documents, code_expires_at: ac.expires_at };
+}
+
+// Sends the login notifications of a link login, once, when the page reports a real person.
+async function confirmLogin(session: { id: string }, client: any) {
+  const { data: rows } = await db.from('portal_access_log').update({ notified: true })
+    .eq('session_id', session.id).eq('event', 'login').eq('notified', false).select('id');
+  if (!rows?.length) return;
+  const documents = await listDocuments(client.id);
+  await notify(rows[0].id, client, 'login', undefined, documents.map((d) => d.title));
+}
+
+async function actionConfirm(body: any) {
+  const { session, client } = await sessionFromToken(body.token);
+  background(confirmLogin(session, client));
+  return { ok: true };
 }
 
 async function actionDocuments(body: any) {
@@ -381,7 +402,10 @@ async function actionOpen(req: Request, body: any) {
     document_title: doc.title, ip_hash: (await hmac('ip:' + clientIp(req))).slice(0, 32),
     user_agent: str(req.headers.get('user-agent'), 300), notified: firstOpen,
   }).select('id').single();
-  if (log && firstOpen) background(notify(log.id, client, 'document_open', { title: doc.title, kind: doc.kind }));
+  if (log && firstOpen) {
+    // Opening a document is a person's action: confirm a pending link login first.
+    background(confirmLogin(session, client).then(() => notify(log.id, client, 'document_open', { title: doc.title, kind: doc.kind })));
+  }
 
   return { url: signed.signedUrl };
 }
@@ -436,7 +460,7 @@ async function adminGetClient(body: any) {
     db.from('portal_clients').select('*').eq('id', body.client_id).maybeSingle(),
     db.from('portal_access_codes').select('code_hint, expires_at, revoked_at, created_at').eq('client_id', body.client_id).order('created_at', { ascending: false }),
     db.from('portal_documents').select('*').eq('client_id', body.client_id).order('created_at', { ascending: false }),
-    db.from('portal_access_log').select('created_at, event, document_title, bigin_status, email_status, notified')
+    db.from('portal_access_log').select('created_at, event, via, document_title, bigin_status, email_status, notified')
       .eq('client_id', body.client_id).order('created_at', { ascending: false }).limit(100),
   ]);
   if (!client) throw new HttpError(404, 'not_found');
@@ -653,6 +677,7 @@ Deno.serve(async (req) => {
     if (action === 'documents') return json(req, 200, await actionDocuments(body));
     if (action === 'open') return json(req, 200, await actionOpen(req, body));
     if (action === 'logout') return json(req, 200, await actionLogout(body));
+    if (action === 'confirm') return json(req, 200, await actionConfirm(body));
 
     if (ADMIN_ACTIONS[action]) {
       await requireAdmin(req);

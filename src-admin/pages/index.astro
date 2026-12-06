@@ -322,21 +322,23 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
 
   // ── CLIENT DETAIL ──
   // What Eugénie pastes at the end of her own email (she writes the valuation summary herself).
-  // The link carries the code after "#": browsers never send that part to a server, so the code
-  // stays out of server logs. The client still clicks "Accéder", so an email security scanner that
-  // opens links on its own does not create a login.
+  // The button logs the client in directly: the code travels after "#" in the link, which browsers
+  // never send to a server. The code is also written out, as a fallback for another device.
   function shareParts(client, code, expiresAt) {
     const en = client.lang === 'en'
-    const link = `${PORTAL_URL[en ? 'en' : 'fr']}#code=${code.replace(/-/g, '')}`
+    const base = PORTAL_URL[en ? 'en' : 'fr']
+    const link = `${base}#code=${code.replace(/-/g, '')}`
+    const site = base.replace(/^https:\/\//, '').replace(/\/$/, '')
     const date = new Date(expiresAt).toLocaleDateString(en ? 'en-CA' : 'fr-CA', { dateStyle: 'long' })
     return {
       link, date,
-      intro: en ? 'To see the full details of your valuation, open my client portal:'
-                : 'Pour consulter tous les détails de votre évaluation, accédez à mon portail client :',
+      intro: en ? 'To see the full details of your valuation, click below:'
+                : 'Pour consulter tous les détails de votre évaluation, cliquez ci-dessous :',
       button: en ? 'View my valuation' : 'Voir mon évaluation',
-      codeLine: en ? `Your access code: ${code} (valid until ${date})` : `Votre code d'accès : ${code} (valide jusqu'au ${date})`,
-      privacy: en ? 'Please keep this code private: it gives access to your documents.'
-                  : 'Gardez ce code pour vous : il donne accès à vos documents.',
+      codeLine: en ? `If the button doesn't work, go to ${site} and enter this code: ${code}`
+                   : `Si le bouton ne fonctionne pas, allez sur ${site} et entrez ce code : ${code}`,
+      privacy: en ? `Access is valid until ${date}. Please don't forward this email: the button opens your documents.`
+                  : `Accès valide jusqu'au ${date}. Merci de ne pas transférer ce courriel : le bouton ouvre vos documents.`,
     }
   }
 
@@ -349,7 +351,7 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
     const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
     return `<p style="margin:0 0 14px">${esc(p.intro)}</p>`
       + `<p style="margin:0 0 14px"><a href="${esc(p.link)}" style="display:inline-block;background:#9C5B48;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-family:Arial,sans-serif;font-weight:bold;font-size:15px">${esc(p.button)}</a></p>`
-      + `<p style="margin:0 0 4px">${esc(p.codeLine)}</p>`
+      + `<p style="margin:0 0 4px;color:#6B5A52;font-size:13px">${esc(p.codeLine)}</p>`
       + `<p style="margin:0;color:#6B5A52;font-size:13px">${esc(p.privacy)}</p>`
   }
 
@@ -359,7 +361,7 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
       h('p', { style: 'margin:0 0 14px' }, p.intro),
       h('p', { style: 'margin:0 0 14px' }, h('a', { href: p.link, target: '_blank', rel: 'noopener',
         style: 'display:inline-block;background:#9C5B48;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:6px;font-family:Arial,sans-serif;font-weight:bold;font-size:15px' }, p.button)),
-      h('p', { style: 'margin:0 0 4px' }, p.codeLine),
+      h('p', { style: 'margin:0 0 4px;color:#6B5A52;font-size:13px' }, p.codeLine),
       h('p', { style: 'margin:0;color:#6B5A52;font-size:13px' }, p.privacy),
     )
     return box
@@ -429,7 +431,7 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
               h('button', { class: 'p-btn small ghost', type: 'button', onclick: reload }, 'Terminé'),
             ),
             h('p', { class: 'a-muted', style: 'margin-top:10px' },
-              'Le bouton ouvre le portail avec le code déjà rempli; le client clique sur « Accéder ». Le code est aussi écrit en clair pour qu’il puisse l’entrer sur un autre appareil.'),
+              'Le bouton connecte le client directement à ses documents. Vous recevez l’avis (note Bigin + courriel) dès que le client est vraiment sur la page : les logiciels de sécurité des courriels qui ouvrent les liens tout seuls ne déclenchent pas d’avis.'),
           )
         })() : h('div', {},
           h('p', {}, codePill(code), code.state !== 'none' ? h('span', { class: 'a-muted' }, `  Créé le ${fmt(code.created_at, false)}, valide jusqu'au ${fmt(code.expires_at, false)}`) : null),
@@ -510,8 +512,10 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
         h('thead', {}, h('tr', {}, ['Quand', 'Action', 'Note Bigin', 'Courriel'].map((t) => h('th', {}, t)))),
         h('tbody', {}, log.map((l) => h('tr', {},
           h('td', { style: 'white-space:nowrap' }, fmt(l.created_at)),
-          h('td', {}, l.event === 'login' ? 'Connexion' : `A ouvert « ${l.document_title || 'document'} »`,
-            !l.notified ? h('span', { class: 'a-muted' }, ' (déjà avisé dans cette session)') : null),
+          h('td', {}, l.event === 'login' ? (l.via === 'link' ? 'Connexion par le bouton du courriel' : 'Connexion avec le code') : `A ouvert « ${l.document_title || 'document'} »`,
+            !l.notified ? h('span', { class: 'a-muted' }, l.event === 'login'
+              ? ' (personne n’a bougé sur la page : probablement un logiciel de sécurité, aucun avis)'
+              : ' (déjà avisé dans cette visite)') : null),
           h('td', {}, l.notified ? statusPill(l.bigin_status) : '—'),
           h('td', {}, l.notified ? statusPill(l.email_status) : '—'),
         ))),

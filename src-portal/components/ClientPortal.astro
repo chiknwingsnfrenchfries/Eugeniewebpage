@@ -7,7 +7,7 @@ const { lang = 'fr' } = Astro.props
 const t = COPY[lang]
 const strings = {
   hello: t.hello, open: t.open, opening: t.opening, added: t.added, kinds: t.kinds,
-  validUntil: t.validUntil, prefilled: t.prefilled, submit: t.submit, submitting: t.submitting, errors: t.errors, dateLocale: t.dateLocale,
+  validUntil: t.validUntil, submit: t.submit, submitting: t.submitting, errors: t.errors, dateLocale: t.dateLocale,
 }
 ---
 <PortalLayout title={t.title} htmlLang={t.htmlLang} lang={lang} cookieBanner>
@@ -17,8 +17,19 @@ const strings = {
   </header>
 
   <main class="p-main" id="portal" data-strings={JSON.stringify(strings)}>
+    <!-- Arriving from the button in Eugénie's email -->
+    <section class="p-card" id="connecting-view" hidden>
+      <div class="p-head">
+        <img src="/assets/eugenie-headshot-160.webp" alt="" width="64" height="64" />
+        <div>
+          <p class="p-eyebrow">{t.eyebrow}</p>
+          <h1 class="p-h1">{t.connecting}</h1>
+        </div>
+      </div>
+    </section>
+
     <!-- Step 1: code -->
-    <section class="p-card" id="login-view">
+    <section class="p-card" id="login-view" hidden>
       <div class="p-head">
         <img src="/assets/eugenie-headshot-160.webp" alt="" width="64" height="64" />
         <div>
@@ -33,7 +44,6 @@ const strings = {
           autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"
           placeholder="XXXX-XXXX-XXXX" maxlength="14" required aria-describedby="login-error" />
         <button class="p-btn block" type="submit" id="login-btn">{t.submit}</button>
-        <p class="p-notice" id="login-prefilled" hidden></p>
         <p class="p-error" id="login-error" role="alert" hidden></p>
       </form>
       <p class="p-fine">{t.noCode} <a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a>.</p>
@@ -89,10 +99,10 @@ const strings = {
     input.value = raw.match(/.{1,4}/g)?.join('-') ?? ''
     loginError.hidden = true
   })
-  input.addEventListener('keydown', () => { $('login-prefilled').hidden = true })
 
   function showLogin(errCode) {
     sessionStorage.removeItem(TOKEN_KEY)
+    $('connecting-view').hidden = true
     docsView.hidden = true
     loginView.hidden = false
     if (errCode) showError(loginError, errCode)
@@ -125,8 +135,25 @@ const strings = {
     $('doc-empty').hidden = documents.length > 0
     const exp = sessionStorage.getItem(EXP_KEY)
     $('valid-until').textContent = exp ? `${S.validUntil} ${fmtDate(exp)}.` : ''
+    $('connecting-view').hidden = true
     loginView.hidden = true
     docsView.hidden = false
+    confirmOnFirstInteraction()
+  }
+
+  // A login from the email button is automatic, and email security scanners open links too.
+  // Eugénie is notified (Bigin note + email) only once a real person shows up on the page.
+  let confirmArmed = false
+  function confirmOnFirstInteraction() {
+    if (confirmArmed) return
+    confirmArmed = true
+    const events = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'scroll', 'keydown']
+    const fire = () => {
+      events.forEach((e) => window.removeEventListener(e, fire, true))
+      const token = sessionStorage.getItem(TOKEN_KEY)
+      if (token) callPortal('confirm', { token }).catch(() => {})
+    }
+    events.forEach((e) => window.addEventListener(e, fire, { capture: true, passive: true }))
   }
 
   async function openDoc(id, button) {
@@ -156,7 +183,7 @@ const strings = {
     btn.disabled = true
     btn.textContent = S.submitting
     try {
-      const out = await callPortal('login', { code })
+      const out = await callPortal('login', { code, via: 'typed' })
       sessionStorage.setItem(TOKEN_KEY, out.token)
       sessionStorage.setItem(EXP_KEY, out.code_expires_at)
       input.value = ''
@@ -177,23 +204,40 @@ const strings = {
   })
 
   // Link from Eugénie's email: client.eugeniedo.com/#code=XXXXXXXXXXXX. The part after "#" never
-  // reaches a server. Fill the code in and remove it from the address bar, but do not log in on
-  // our own: email security scanners open links too, and only a person's click should count.
+  // reaches a server; it is removed from the address bar right away. Log in automatically.
   const fromLink = new URLSearchParams(location.hash.slice(1)).get('code')
-  if (fromLink) {
-    history.replaceState(null, '', location.pathname + location.search)
-    input.value = fromLink
-    input.dispatchEvent(new Event('input'))
-    $('login-prefilled').textContent = S.prefilled
-    $('login-prefilled').hidden = false
-    btn.focus()
+  if (fromLink) history.replaceState(null, '', location.pathname + location.search)
+
+  async function loginFromLink(code) {
+    loginView.hidden = true
+    $('connecting-view').hidden = false
+    try {
+      const out = await callPortal('login', { code, via: 'link' })
+      sessionStorage.setItem(TOKEN_KEY, out.token)
+      sessionStorage.setItem(EXP_KEY, out.code_expires_at)
+      renderDocs(out.client, out.documents)
+    } catch (e) {
+      // Expired or mistyped link: show the code page with the code and the reason.
+      input.value = code
+      input.dispatchEvent(new Event('input'))
+      showLogin(e.code)
+    }
   }
 
   // Back on the page within the same tab: restore the session without a new login.
   const saved = sessionStorage.getItem(TOKEN_KEY)
-  if (saved) {
+  if (fromLink && !saved) {
+    loginFromLink(fromLink)
+  } else if (saved) {
     callPortal('documents', { token: saved })
       .then((out) => renderDocs(out.client, out.documents))
-      .catch((e) => showLogin(e.code === 'session_expired' ? 'session_expired' : undefined))
+      .catch((e) => {
+        sessionStorage.removeItem(TOKEN_KEY)
+        if (fromLink) loginFromLink(fromLink)
+        else showLogin(e.code === 'session_expired' ? 'session_expired' : undefined)
+      })
+  } else {
+    // The code page is hidden in the HTML so it never flashes before an automatic login.
+    loginView.hidden = false
   }
 </script>
