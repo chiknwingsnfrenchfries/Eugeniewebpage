@@ -10,7 +10,7 @@ const strings = {
   validUntil: t.validUntil, prefilled: t.prefilled, submit: t.submit, submitting: t.submitting, errors: t.errors, dateLocale: t.dateLocale,
 }
 ---
-<PortalLayout title={t.title} htmlLang={t.htmlLang}>
+<PortalLayout title={t.title} htmlLang={t.htmlLang} lang={lang} cookieBanner>
   <header class="p-top">
     <a class="p-brand" href="https://eugeniedo.com/">Eugénie Do <span>· RE/MAX Platine</span></a>
     <nav class="p-top-links"><a href={t.otherLang.href} lang={lang === 'fr' ? 'en' : 'fr'}>{t.otherLang.label}</a></nav>
@@ -36,7 +36,6 @@ const strings = {
         <p class="p-notice" id="login-prefilled" hidden></p>
         <p class="p-error" id="login-error" role="alert" hidden></p>
       </form>
-      <p class="p-fine">{t.privacy}</p>
       <p class="p-fine">{t.noCode} <a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a>.</p>
     </section>
 
@@ -59,6 +58,9 @@ const strings = {
       <p class="p-fine">{t.questions} <a href={`tel:${PHONE_TEL}`}>{PHONE_DISPLAY}</a>.</p>
     </section>
   </main>
+  <footer class="p-footer">
+    <button type="button" class="p-link-btn" data-gt-cookie-widget-show="true">{t.cookies}</button>
+  </footer>
 </PortalLayout>
 
 <script>

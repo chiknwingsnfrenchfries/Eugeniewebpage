@@ -146,3 +146,5 @@ body.portal {
   padding: 18px 20px; background: #fff; border: 1px solid var(--p-line); border-radius: 8px;
   font-family: Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #222;
 }
+.p-footer { text-align: center; padding: 0 20px 32px; }
+.p-link-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--p-link); text-decoration: underline; cursor: pointer; }

@@ -11,4 +11,6 @@ export default defineConfig({
   outDir: './dist-admin',
   trailingSlash: 'always',
   build: { format: 'directory' },
+  // Never inline scripts: the Content-Security-Policy in _headers allows only script files.
+  vite: { build: { assetsInlineLimit: 0 } },
 })

@@ -1,6 +1,8 @@
 ---
-// Shell for client.eugeniedo.com pages: no tracking scripts, always noindex.
-// (Logins are recorded server-side by the client-portal Edge Function.)
+// Shell for client.eugeniedo.com and admin.eugeniedo.com pages: always noindex, no analytics or
+// ad tags (logins are recorded server-side by the client-portal Edge Function).
+// cookieBanner: loads the GetTerms consent banner, same account and setup as eugeniedo.com
+// (src/components/Tracking.astro), so the choice is shared across the eugeniedo.com sites.
 import headingFont from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2?url'
 import bodyFont from '@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2?url'
 import '@fontsource/cormorant-garamond/latin-500-italic.css'
@@ -11,12 +13,17 @@ import '@fontsource/dm-sans/latin-600.css'
 import '../styles/portal.css'
 import favicon from '../../src/assets-favicon.svg?url'
 
-const { title, htmlLang = 'fr-CA', bodyClass = '' } = Astro.props
+const { title, htmlLang = 'fr-CA', bodyClass = '', lang = 'fr', cookieBanner = false } = Astro.props
+const GETTERMS = 'https://gettermscmp.com/cookie-consent'
+const GETTERMS_ID = '95e3a714-5733-4d51-b299-82bd065f4a7e'
+const gtLang = lang === 'en' ? 'en' : 'fr'
 ---
 <!DOCTYPE html>
 <html lang={htmlLang}>
   <head>
     <meta charset="UTF-8" />
+    {cookieBanner && <script is:inline type="text/javascript" src={`${GETTERMS}/blocker/${GETTERMS_ID}/${gtLang}?auto=true`}></script>}
+    {cookieBanner && <script is:inline async type="text/javascript" src={`${GETTERMS}/widget/${GETTERMS_ID}/${gtLang}?auto=true`}></script>}
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
