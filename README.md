@@ -78,10 +78,11 @@ Rules: one code per client (`XXXX-XXXX-XXXX`, letters and digits that can't be m
 sees a code once, when she generates it. To re-send a code she generates a new one, and the old one
 stops working. A correct code opens a 2-hour session, and files are served through links that last
 2 minutes. After 5 wrong codes from one IP in 15 minutes, logins are paused for that IP; after 200
-wrong codes overall in 15 minutes, for everyone. The client needs to exist in Bigin already. A new portal client
-**starts from Bigin**: Eugénie searches (name, email, phone, or the contact's Bigin link), picks the
-contact, and the first name, last name, email and phone are copied from Bigin. The server fetches
-them itself when saving, so nothing is typed by hand. She chooses only the language. "Mettre à jour
+wrong codes overall in 15 minutes, for everyone. The client needs to exist in Bigin already. There is no "new client" form:
+the admin home page **starts from Bigin**. Eugénie searches (name, email, phone, or the contact's
+Bigin link) and clicks "Ouvrir". The first time, the contact is added to the portal with its first
+name, last name, email and phone copied from Bigin by the server, so nothing is typed by hand. The
+language starts in French and can be changed at the top of the client's page. "Mettre à jour
 depuis Bigin" copies them again after a change in Bigin. A Bigin contact can have only one portal client.
 
 ### Setup, once

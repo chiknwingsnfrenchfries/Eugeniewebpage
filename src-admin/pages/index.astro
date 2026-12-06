@@ -189,21 +189,21 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
           h('td', {}, String(c.document_count)),
           h('td', {}, fmt(c.last_login)),
         ))),
-      ) : h('p', { class: 'a-muted' }, 'Aucun client pour l’instant.'))
+      ) : h('p', { class: 'a-muted' }, 'Aucun client pour l’instant. Cherchez un contact Bigin ci-dessus pour lui partager des documents.'))
     }
     draw()
     const pill = (ok, label) => h('span', { class: `a-pill ${ok ? 'ok' : 'bad'}` }, `${label} ${ok ? '✓' : '✗'}`)
     app.replaceChildren(
       h('div', { class: 'a-card' },
-        h('div', { class: 'a-row', style: 'justify-content:space-between;align-items:center' },
-          h('h1', { class: 'a-h1', style: 'margin:0' }, 'Clients'),
-          h('button', { class: 'p-btn', type: 'button', onclick: () => go('#/new') }, '+ Nouveau client'),
-        ),
-        h('div', { class: 'a-status' },
+        h('h1', { class: 'a-h1' }, 'Ouvrir un client'),
+        h('p', { class: 'a-muted', style: 'margin-top:-8px' }, 'Cherchez le contact dans Bigin. Son nom, son courriel et son téléphone viennent de Bigin.'),
+        biginSearch(openFromBigin, { autofocus: true }),
+        h('div', { class: 'a-status', style: 'margin-top:16px' },
           pill(status.bigin, 'Notes Bigin'), pill(status.email, `Courriel à ${status.notify_email}`), pill(status.rudderstack, 'RudderStack'),
         ),
       ),
       h('div', { class: 'a-card' },
+        h('h2', { class: 'a-h2' }, 'Clients du portail'),
         tableWrap,
         h('label', { class: 'a-muted', style: 'display:block;margin-top:12px' },
           h('input', { type: 'checkbox', onchange: (e) => { showArchived = e.target.checked; draw() } }), ' Afficher les clients archivés'),
@@ -213,7 +213,7 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
 
   // ── BIGIN SEARCH (shared by "new client" and "change contact") ──
   // One box: name, email, phone, Bigin contact ID, or the contact's Bigin address pasted from the browser.
-  function biginSearch(onPick, { autofocus = false } = {}) {
+  function biginSearch(onPick, { autofocus = false, pickLabel = 'Ouvrir →' } = {}) {
     const q = h('input', { class: 'p-input', id: 'bigin-q', type: 'search', autocomplete: 'off',
       placeholder: 'Nom, courriel, téléphone, ou lien de la fiche Bigin' })
     const btn = h('button', { class: 'p-btn', type: 'submit' }, 'Chercher dans Bigin')
@@ -231,8 +231,8 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
           results.append(h('li', {},
             h('span', {}, h('strong', {}, name), ' · ', c.email || 'sans courriel', c.phone ? ` · ${c.phone}` : ''),
             c.portal_client_id
-              ? h('button', { class: 'p-btn small ghost', type: 'button', onclick: () => go(`#/client/${c.portal_client_id}`) }, 'Déjà dans le portail →')
-              : h('button', { class: 'p-btn small', type: 'button', onclick: () => onPick(c) }, 'Choisir')))
+              ? h('button', { class: 'p-btn small ghost', type: 'button', onclick: () => go(`#/client/${c.portal_client_id}`) }, 'Ouvrir →')
+              : h('button', { class: 'p-btn small', type: 'button', onclick: (ev) => onPick(c, ev.currentTarget) }, pickLabel)))
         }
       } catch (e) {
         if (e.code === 'admin_login_required' || e.code === 'not_admin') { adminSignOut(); return renderLogin(e) }
@@ -260,44 +260,21 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
       h('option', { value: 'en', selected: value === 'en' }, 'English'))
   }
 
-  // ── NEW CLIENT: start from Bigin ──
-  function renderNew() {
-    const card = h('div', { class: 'a-card' })
-    const step1 = () => card.replaceChildren(
-      h('h2', { class: 'a-h2' }, '1. Trouver le contact dans Bigin'),
-      h('p', { class: 'a-muted', style: 'margin-top:0' }, 'Le prénom, le nom, le courriel et le téléphone sont copiés de Bigin : rien à taper.'),
-      biginSearch(step2, { autofocus: true }),
-    )
-    const step2 = (c) => {
-      const lang = langSelect('fr')
-      const save = h('button', { class: 'p-btn', type: 'submit' }, 'Créer le client')
-      const form = h('form', { onsubmit: async (ev) => {
-        ev.preventDefault()
-        form.querySelectorAll('.p-error').forEach((n) => n.remove())
-        save.disabled = true
-        try {
-          const { client } = await callAdmin('admin_save_client', { client: { bigin_contact_id: c.id, lang: lang.value } })
-          go(`#/client/${client.id}`)
-        } catch (e) {
-          if (e.code === 'bigin_contact_already_linked' && e.detail) return go(`#/client/${e.detail}`)
-          form.append(errorBox(e))
-        } finally { save.disabled = false }
-      } },
-        h('h2', { class: 'a-h2' }, '2. Vérifier et créer'),
-        detailRows(c),
-        h('div', { class: 'a-field', style: 'max-width:260px' }, h('label', { class: 'p-label', for: 'f-lang' }, 'Langue du portail et du message'), lang),
-        h('div', { class: 'a-actions' }, save,
-          h('button', { class: 'p-btn ghost', type: 'button', onclick: step1 }, '← Choisir un autre contact')),
-        h('p', { class: 'a-muted', style: 'margin-top:12px' }, 'Une information est fausse? Corrigez-la dans Bigin, puis utilisez « Mettre à jour depuis Bigin » sur la fiche du client.'),
-      )
-      card.replaceChildren(form)
+  // A Bigin contact chosen in the search: open its portal page, adding it to the portal the
+  // first time. Name, email and phone are copied from Bigin by the server; language starts in
+  // French and can be changed at the top of the client's page.
+  async function openFromBigin(c, button) {
+    if (c.portal_client_id) return go(`#/client/${c.portal_client_id}`)
+    if (button) { button.disabled = true; button.textContent = 'Ouverture…' }
+    try {
+      const { client } = await callAdmin('admin_save_client', { client: { bigin_contact_id: c.id, lang: 'fr' } })
+      go(`#/client/${client.id}`)
+    } catch (e) {
+      if (e.code === 'bigin_contact_already_linked' && e.detail) return go(`#/client/${e.detail}`)
+      if (e.code === 'admin_login_required' || e.code === 'not_admin') { adminSignOut(); return renderLogin(e) }
+      if (button) { button.disabled = false; button.textContent = 'Ouvrir →' }
+      app.prepend(errorBox(e))
     }
-    step1()
-    app.replaceChildren(
-      h('button', { class: 'a-back', type: 'button', onclick: () => go('#/') }, '← Tous les clients'),
-      h('h1', { class: 'a-h1' }, 'Nouveau client'),
-      card,
-    )
   }
 
   // ── EXISTING CLIENT: details from Bigin, language and archive editable ──
@@ -331,12 +308,12 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
           h('div', { class: 'a-field', style: 'flex:0 1 260px' }, h('label', { class: 'p-label', for: 'f-lang' }, 'Langue du portail et du message'), lang)),
         h('label', { class: 'a-muted', style: 'display:block;margin:4px 0 14px' }, archived, ' Archivé (le code ne fonctionne plus)'),
         h('div', { class: 'a-actions' }, save, client.bigin_contact_id ? refresh : null,
-          h('button', { class: 'p-btn ghost', type: 'button', onclick: () => {
+          client.bigin_contact_id ? null : h('button', { class: 'p-btn ghost', type: 'button', onclick: () => {
             card.replaceChildren(
-              h('h2', { class: 'a-h2' }, 'Changer de contact Bigin'),
-              biginSearch((c) => call({ client: { ...base(), bigin_contact_id: c.id } }), { autofocus: true }),
+              h('h2', { class: 'a-h2' }, 'Lier à un contact Bigin'),
+              biginSearch((c) => call({ client: { ...base(), bigin_contact_id: c.id } }), { autofocus: true, pickLabel: 'Lier' }),
               h('button', { class: 'a-back', type: 'button', style: 'margin-top:12px', onclick: draw }, '← Annuler'))
-          } }, client.bigin_contact_id ? 'Changer de contact Bigin' : 'Lier à un contact Bigin')),
+          } }, 'Lier à un contact Bigin')),
       ))
     }
     draw()
@@ -562,7 +539,6 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
     try {
       if (location.hash === '#/password') renderPassword()
       else if (m) await renderClient(m[1])
-      else if (location.hash === '#/new') renderNew()
       else await renderList()
     } catch { /* error already shown */ }
   }
