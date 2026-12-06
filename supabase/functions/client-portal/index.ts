@@ -443,39 +443,101 @@ async function adminGetClient(body: any) {
   return { client, code: codeStatus(codes ?? []), code_history: codes ?? [], documents: docs ?? [], log: log ?? [] };
 }
 
+// A Bigin contact as the portal keeps it. Bigin requires Last_Name; First_Name may be empty.
+function biginToClient(r: any) {
+  const first = str(r.First_Name, 100), last = str(r.Last_Name, 100);
+  return {
+    id: String(r.id),
+    first_name: first || last,
+    last_name: first ? last : '',
+    email: str(r.Email, 200).toLowerCase(),
+    phone: str(r.Mobile || r.Phone, 40),
+  };
+}
+
+const BIGIN_FIELDS = 'First_Name,Last_Name,Email,Mobile,Phone';
+
+async function fetchBiginContact(id: string) {
+  if (!biginConfigured()) throw new HttpError(400, 'bigin_not_configured');
+  if (!/^\d{5,25}$/.test(id)) throw new HttpError(400, 'bigin_contact_not_found');
+  const res = await bigin(`/Contacts/${id}?fields=${BIGIN_FIELDS}`);
+  if (res.status === 204 || res.status === 404) throw new HttpError(404, 'bigin_contact_not_found');
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (out?.code === 'INVALID_DATA' || out?.data?.[0]?.code === 'INVALID_DATA') throw new HttpError(404, 'bigin_contact_not_found');
+    throw new HttpError(502, 'bigin_error', JSON.stringify(out).slice(0, 300));
+  }
+  const r = out?.data?.[0];
+  if (!r) throw new HttpError(404, 'bigin_contact_not_found');
+  return biginToClient(r);
+}
+
+// Name, email and phone always come from Bigin, never from what is typed in the admin.
+// Eugénie only chooses the Bigin contact, the language and whether the client is archived.
+//   new client:      {client: {bigin_contact_id, lang}}
+//   existing client: {client: {id, lang, archived}}, plus bigin_contact_id to switch contact,
+//                    or refresh: true to pull the details from Bigin again.
 async function adminSaveClient(body: any) {
   const c = body.client ?? {};
-  const row = {
-    first_name: str(c.first_name, 100),
-    last_name: str(c.last_name, 100) || null,
-    email: str(c.email, 200).toLowerCase() || null,
-    lang: c.lang === 'en' ? 'en' : 'fr',
-    bigin_contact_id: str(c.bigin_contact_id, 30).replace(/\D/g, '') || null,
-    archived: !!c.archived,
-  };
-  if (!row.first_name) throw new HttpError(400, 'first_name_required');
-  const q = isUuid(c.id)
-    ? db.from('portal_clients').update(row).eq('id', c.id).select('*').single()
+  const existing = isUuid(c.id)
+    ? (await db.from('portal_clients').select('*').eq('id', c.id).maybeSingle()).data
+    : null;
+  if (isUuid(c.id) && !existing) throw new HttpError(404, 'not_found');
+
+  const biginId = str(c.bigin_contact_id, 30).replace(/\D/g, '') || existing?.bigin_contact_id || '';
+  const row: Record<string, unknown> = { lang: c.lang === 'en' ? 'en' : 'fr', archived: !!c.archived };
+
+  if (!existing || biginId !== existing.bigin_contact_id || body.refresh) {
+    if (!biginId) throw new HttpError(400, 'bigin_contact_required');
+    const b = await fetchBiginContact(biginId);
+    // One portal client per Bigin contact.
+    const { data: dup } = await db.from('portal_clients').select('id, first_name, last_name')
+      .eq('bigin_contact_id', b.id).neq('id', existing?.id ?? '00000000-0000-0000-0000-000000000000').maybeSingle();
+    if (dup) throw new HttpError(409, 'bigin_contact_already_linked', dup.id);
+    Object.assign(row, {
+      bigin_contact_id: b.id, first_name: b.first_name, last_name: b.last_name || null,
+      email: b.email || null, phone: b.phone || null, bigin_synced_at: new Date().toISOString(),
+    });
+  }
+
+  const q = existing
+    ? db.from('portal_clients').update(row).eq('id', existing.id).select('*').single()
     : db.from('portal_clients').insert(row).select('*').single();
   const { data, error } = await q;
   if (error) throw error;
   return { client: data };
 }
 
+// One search box: a name, an email, a phone number, a Bigin contact ID, or a contact's
+// Bigin address pasted from the browser (…/contacts/797750000001234567).
 async function adminBiginSearch(body: any) {
   if (!biginConfigured()) throw new HttpError(400, 'bigin_not_configured');
-  const email = str(body.email, 200);
-  const word = str(body.word, 100);
-  if (!email && word.length < 2) throw new HttpError(400, 'search_required');
-  const qs = email ? `email=${encodeURIComponent(email)}` : `word=${encodeURIComponent(word)}`;
-  const res = await bigin(`/Contacts/search?${qs}`);
+  const q = str(body.q ?? body.email ?? body.word, 300);
+  if (q.length < 2) throw new HttpError(400, 'search_required');
+
+  const idMatch = q.match(/contacts\/(\d{10,25})/i) ?? q.match(/^\s*(\d{15,25})\s*$/);
+  if (idMatch) {
+    try { return { contacts: [await fetchBiginContact(idMatch[1])] }; }
+    catch (e) { if (e instanceof HttpError && e.code === 'bigin_contact_not_found') return { contacts: [] }; throw e; }
+  }
+
+  const digits = q.replace(/\D/g, '');
+  const qs = q.includes('@') ? `email=${encodeURIComponent(q)}`
+    : digits.length >= 7 && /^[\d\s()+.-]+$/.test(q) ? `phone=${encodeURIComponent(q)}`
+    : `word=${encodeURIComponent(q)}`;
+  const res = await bigin(`/Contacts/search?${qs}&fields=${BIGIN_FIELDS}`);
   if (res.status === 204) return { contacts: [] };
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new HttpError(502, 'bigin_error', JSON.stringify(out).slice(0, 300));
+
+  const contacts = (out.data ?? []).slice(0, 20).map(biginToClient);
+  // Show which results already have a portal client.
+  const ids = contacts.map((c: any) => c.id);
+  const { data: linked } = ids.length
+    ? await db.from('portal_clients').select('id, bigin_contact_id').in('bigin_contact_id', ids)
+    : { data: [] as any[] };
   return {
-    contacts: (out.data ?? []).slice(0, 20).map((r: any) => ({
-      id: String(r.id), first_name: r.First_Name ?? '', last_name: r.Last_Name ?? '', email: r.Email ?? '', phone: r.Mobile ?? r.Phone ?? '',
-    })),
+    contacts: contacts.map((c: any) => ({ ...c, portal_client_id: linked?.find((l) => l.bigin_contact_id === c.id)?.id ?? null })),
   };
 }
 
@@ -600,7 +662,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     if (e instanceof HttpError) {
       if (e.status >= 500) console.error(e.message);
-      return json(req, e.status, { error: e.code, ...(e.code === 'bigin_error' ? { detail: e.message } : {}) });
+      return json(req, e.status, { error: e.code, ...(['bigin_error', 'bigin_contact_already_linked'].includes(e.code) ? { detail: e.message } : {}) });
     }
     console.error(e);
     return json(req, 500, { error: 'server_error' });

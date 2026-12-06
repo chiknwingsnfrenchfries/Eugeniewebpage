@@ -53,6 +53,10 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
     bigin_not_configured: "Bigin n'est pas encore branché (secrets ZOHO_* manquants).",
     bigin_error: 'Bigin a refusé la recherche.',
     first_name_required: 'Le prénom est obligatoire.',
+    bigin_contact_required: 'Choisissez d’abord un contact dans Bigin.',
+    bigin_contact_not_found: 'Ce contact est introuvable dans Bigin (supprimé ou mauvais numéro).',
+    bigin_contact_already_linked: 'Ce contact Bigin a déjà un client dans le portail.',
+    search_required: 'Entrez au moins 2 caractères.',
     no_active_code: "Ce client n'a pas de code actif.",
     upload_failed: "Le téléversement a échoué. Vérifiez le type de fichier (PDF, image, Word, Excel) et la taille (50 Mo max).",
     file_missing: "Le fichier n'a pas été reçu. Réessayez.",
@@ -65,7 +69,7 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
     weak_password: 'Ce mot de passe est trop faible. Choisissez-en un plus long.',
     password_update_failed: "Le mot de passe n'a pas pu être changé.",
   }
-  const errText = (e) => (ERRORS[e.code] || `Erreur : ${e.code || e.message}`) + (e.detail ? ` (${String(e.detail).slice(0, 200)})` : '')
+  const errText = (e) => (ERRORS[e.code] || `Erreur : ${e.code || e.message}`) + (e.detail && e.code === 'bigin_error' ? ` (${String(e.detail).slice(0, 200)})` : '')
 
   function errorBox(e) { return h('p', { class: 'p-error', role: 'alert' }, errText(e)) }
 
@@ -207,77 +211,136 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
     )
   }
 
-  // ── CLIENT FORM (new or existing) ──
-  function clientForm(client, onSaved) {
-    const f = (name, label, attrs = {}) => {
-      const input = h('input', { class: 'p-input', id: `f-${name}`, name, value: client?.[name] ?? '', ...attrs })
-      return [input, h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: `f-${name}` }, label), input)]
-    }
-    const [first, firstField] = f('first_name', 'Prénom *', { required: true })
-    const [last, lastField] = f('last_name', 'Nom')
-    const [email, emailField] = f('email', 'Courriel', { type: 'email' })
-    const [bigin, biginField] = f('bigin_contact_id', 'ID du contact Bigin', { inputmode: 'numeric', placeholder: 'ex. 6189460000001234567' })
-    const lang = h('select', { class: 'p-input', id: 'f-lang' },
-      h('option', { value: 'fr', selected: client?.lang !== 'en' }, 'Français'),
-      h('option', { value: 'en', selected: client?.lang === 'en' }, 'English'))
-    const archived = h('input', { type: 'checkbox', checked: !!client?.archived })
+  // ── BIGIN SEARCH (shared by "new client" and "change contact") ──
+  // One box: name, email, phone, Bigin contact ID, or the contact's Bigin address pasted from the browser.
+  function biginSearch(onPick, { autofocus = false } = {}) {
+    const q = h('input', { class: 'p-input', id: 'bigin-q', type: 'search', autocomplete: 'off',
+      placeholder: 'Nom, courriel, téléphone, ou lien de la fiche Bigin' })
+    const btn = h('button', { class: 'p-btn', type: 'submit' }, 'Chercher dans Bigin')
+    const msg = h('p', { class: 'a-muted', hidden: true })
     const results = h('ul', { class: 'a-results' })
-    const searchMsg = h('p', { class: 'a-muted', hidden: true })
-
-    const searchBigin = async () => {
-      results.replaceChildren(); searchMsg.hidden = false; searchMsg.textContent = 'Recherche dans Bigin…'
-      try {
-        const q = email.value.trim() ? { email: email.value.trim() } : { word: [first.value, last.value].join(' ').trim() }
-        const { contacts } = await callAdmin('admin_bigin_search', q)
-        searchMsg.textContent = contacts.length ? 'Choisissez le contact :' : 'Aucun contact trouvé dans Bigin avec ce courriel ou ce nom.'
-        for (const c of contacts) {
-          results.append(h('li', {},
-            h('span', {}, h('strong', {}, `${c.first_name} ${c.last_name}`), ` · ${c.email || 'sans courriel'} ${c.phone ? '· ' + c.phone : ''}`),
-            h('button', { class: 'p-btn small ghost', type: 'button', onclick: () => {
-              bigin.value = c.id
-              if (!first.value) first.value = c.first_name
-              if (!last.value) last.value = c.last_name
-              if (!email.value) email.value = c.email
-              results.replaceChildren(); searchMsg.textContent = `Lié au contact Bigin ${c.id}. N’oubliez pas d’enregistrer.`
-            } }, 'Choisir')))
-        }
-      } catch (e) { searchMsg.textContent = errText(e) }
-    }
-
-    const saveBtn = h('button', { class: 'p-btn', type: 'submit' }, client ? 'Enregistrer' : 'Créer le client')
-    const form = h('form', { class: 'a-card', onsubmit: async (ev) => {
+    const form = h('form', { onsubmit: async (ev) => {
       ev.preventDefault()
-      form.querySelectorAll('.p-error,.p-notice').forEach((n) => n.remove())
-      saveBtn.disabled = true
+      results.replaceChildren(); msg.hidden = false; msg.textContent = 'Recherche dans Bigin…'
+      btn.disabled = true
       try {
-        const { client: saved } = await callAdmin('admin_save_client', { client: {
-          id: client?.id, first_name: first.value, last_name: last.value, email: email.value,
-          lang: lang.value, bigin_contact_id: bigin.value, archived: archived.checked,
-        } })
-        onSaved(saved, form)
-      } catch (e) { form.append(errorBox(e)) }
-      finally { saveBtn.disabled = false }
+        const { contacts } = await callAdmin('admin_bigin_search', { q: q.value.trim() })
+        msg.textContent = contacts.length ? 'Choisissez le contact :' : 'Aucun contact trouvé dans Bigin. Essayez le courriel, le nom de famille ou le lien de la fiche.'
+        for (const c of contacts) {
+          const name = [c.first_name, c.last_name].filter(Boolean).join(' ')
+          results.append(h('li', {},
+            h('span', {}, h('strong', {}, name), ' · ', c.email || 'sans courriel', c.phone ? ` · ${c.phone}` : ''),
+            c.portal_client_id
+              ? h('button', { class: 'p-btn small ghost', type: 'button', onclick: () => go(`#/client/${c.portal_client_id}`) }, 'Déjà dans le portail →')
+              : h('button', { class: 'p-btn small', type: 'button', onclick: () => onPick(c) }, 'Choisir')))
+        }
+      } catch (e) {
+        if (e.code === 'admin_login_required' || e.code === 'not_admin') { adminSignOut(); return renderLogin(e) }
+        msg.textContent = errText(e)
+      } finally { btn.disabled = false }
     } },
-      h('h2', { class: 'a-h2' }, 'Fiche du client'),
-      h('div', { class: 'a-row' }, firstField, lastField),
-      h('div', { class: 'a-row' }, emailField,
-        h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'f-lang' }, 'Langue du portail et du message'), lang)),
-      h('div', { class: 'a-row' }, biginField,
-        h('div', { class: 'a-field', style: 'flex:0 0 auto' }, h('button', { class: 'p-btn ghost', type: 'button', onclick: searchBigin }, 'Chercher dans Bigin'))),
-      h('p', { class: 'a-muted', style: 'margin:-4px 0 8px' }, 'Les connexions du client sont ajoutées en note sur ce contact Bigin. Recherche par courriel, sinon par nom.'),
-      searchMsg, results,
-      client ? h('label', { class: 'a-muted', style: 'display:block;margin:12px 0' }, archived, ' Archivé (le code ne fonctionne plus)') : null,
-      h('div', { class: 'a-actions', style: 'margin-top:12px' }, saveBtn),
+      h('div', { class: 'a-row' },
+        h('div', { class: 'a-field' }, h('label', { class: 'p-label', for: 'bigin-q' }, 'Rechercher le contact dans Bigin'), q),
+        h('div', { class: 'a-field', style: 'flex:0 0 auto' }, btn)),
+      msg, results,
     )
+    if (autofocus) setTimeout(() => q.focus(), 0)
     return form
   }
 
+  function detailRows(c) {
+    return h('table', { class: 'a-table', style: 'margin:4px 0 12px' }, h('tbody', {},
+      [['Prénom', c.first_name], ['Nom', c.last_name], ['Courriel', c.email], ['Téléphone', c.phone], ['ID Bigin', c.bigin_contact_id ?? c.id]]
+        .map(([k, v]) => h('tr', {}, h('td', { class: 'a-muted', style: 'width:140px' }, k), h('td', {}, v || '—')))))
+  }
+
+  function langSelect(value) {
+    return h('select', { class: 'p-input', id: 'f-lang' },
+      h('option', { value: 'fr', selected: value !== 'en' }, 'Français'),
+      h('option', { value: 'en', selected: value === 'en' }, 'English'))
+  }
+
+  // ── NEW CLIENT: start from Bigin ──
   function renderNew() {
+    const card = h('div', { class: 'a-card' })
+    const step1 = () => card.replaceChildren(
+      h('h2', { class: 'a-h2' }, '1. Trouver le contact dans Bigin'),
+      h('p', { class: 'a-muted', style: 'margin-top:0' }, 'Le prénom, le nom, le courriel et le téléphone sont copiés de Bigin : rien à taper.'),
+      biginSearch(step2, { autofocus: true }),
+    )
+    const step2 = (c) => {
+      const lang = langSelect('fr')
+      const save = h('button', { class: 'p-btn', type: 'submit' }, 'Créer le client')
+      const form = h('form', { onsubmit: async (ev) => {
+        ev.preventDefault()
+        form.querySelectorAll('.p-error').forEach((n) => n.remove())
+        save.disabled = true
+        try {
+          const { client } = await callAdmin('admin_save_client', { client: { bigin_contact_id: c.id, lang: lang.value } })
+          go(`#/client/${client.id}`)
+        } catch (e) {
+          if (e.code === 'bigin_contact_already_linked' && e.detail) return go(`#/client/${e.detail}`)
+          form.append(errorBox(e))
+        } finally { save.disabled = false }
+      } },
+        h('h2', { class: 'a-h2' }, '2. Vérifier et créer'),
+        detailRows(c),
+        h('div', { class: 'a-field', style: 'max-width:260px' }, h('label', { class: 'p-label', for: 'f-lang' }, 'Langue du portail et du message'), lang),
+        h('div', { class: 'a-actions' }, save,
+          h('button', { class: 'p-btn ghost', type: 'button', onclick: step1 }, '← Choisir un autre contact')),
+        h('p', { class: 'a-muted', style: 'margin-top:12px' }, 'Une information est fausse? Corrigez-la dans Bigin, puis utilisez « Mettre à jour depuis Bigin » sur la fiche du client.'),
+      )
+      card.replaceChildren(form)
+    }
+    step1()
     app.replaceChildren(
       h('button', { class: 'a-back', type: 'button', onclick: () => go('#/') }, '← Tous les clients'),
       h('h1', { class: 'a-h1' }, 'Nouveau client'),
-      clientForm(null, (saved) => go(`#/client/${saved.id}`)),
+      card,
     )
+  }
+
+  // ── EXISTING CLIENT: details from Bigin, language and archive editable ──
+  function clientCard(client, reload) {
+    const card = h('div', { class: 'a-card' })
+    const draw = () => {
+      const lang = langSelect(client.lang)
+      const archived = h('input', { type: 'checkbox', checked: !!client.archived })
+      const save = h('button', { class: 'p-btn', type: 'submit' }, 'Enregistrer')
+      const call = async (payload, button) => {
+        card.querySelectorAll('.p-error,.p-notice').forEach((n) => n.remove())
+        if (button) button.disabled = true
+        try {
+          await callAdmin('admin_save_client', payload)
+          card.append(h('p', { class: 'p-notice' }, 'Enregistré ✓'))
+          setTimeout(reload, 700)
+        } catch (e) {
+          if (e.code === 'bigin_contact_already_linked' && e.detail) {
+            card.append(h('p', { class: 'p-error' }, errText(e), ' ', h('a', { href: `#/client/${e.detail}` }, 'Ouvrir ce client')))
+          } else card.append(errorBox(e))
+        } finally { if (button) button.disabled = false }
+      }
+      const base = () => ({ id: client.id, lang: lang.value, archived: archived.checked })
+      const refresh = h('button', { class: 'p-btn ghost', type: 'button', onclick: () => call({ client: base(), refresh: true }, refresh) }, 'Mettre à jour depuis Bigin')
+      card.replaceChildren(h('form', { onsubmit: (ev) => { ev.preventDefault(); call({ client: base() }, save) } },
+        h('h2', { class: 'a-h2' }, 'Fiche du client (depuis Bigin)'),
+        client.bigin_contact_id ? null : h('p', { class: 'p-error' }, 'Ce client n’est lié à aucun contact Bigin : aucune note ne sera ajoutée. Choisissez son contact ci-dessous.'),
+        detailRows(client),
+        client.bigin_synced_at ? h('p', { class: 'a-muted', style: 'margin-top:-4px' }, `Copié de Bigin le ${fmt(client.bigin_synced_at)}.`) : null,
+        h('div', { class: 'a-row' },
+          h('div', { class: 'a-field', style: 'flex:0 1 260px' }, h('label', { class: 'p-label', for: 'f-lang' }, 'Langue du portail et du message'), lang)),
+        h('label', { class: 'a-muted', style: 'display:block;margin:4px 0 14px' }, archived, ' Archivé (le code ne fonctionne plus)'),
+        h('div', { class: 'a-actions' }, save, client.bigin_contact_id ? refresh : null,
+          h('button', { class: 'p-btn ghost', type: 'button', onclick: () => {
+            card.replaceChildren(
+              h('h2', { class: 'a-h2' }, 'Changer de contact Bigin'),
+              biginSearch((c) => call({ client: { ...base(), bigin_contact_id: c.id } }), { autofocus: true }),
+              h('button', { class: 'a-back', type: 'button', style: 'margin-top:12px', onclick: draw }, '← Annuler'))
+          } }, client.bigin_contact_id ? 'Changer de contact Bigin' : 'Lier à un contact Bigin')),
+      ))
+    }
+    draw()
+    return card
   }
 
   // ── CLIENT DETAIL ──
@@ -481,9 +544,9 @@ import PortalLayout from '../../src-portal/components/PortalLayout.astro'
     app.replaceChildren(
       h('button', { class: 'a-back', type: 'button', onclick: () => go('#/') }, '← Tous les clients'),
       h('h1', { class: 'a-h1' }, name),
+      clientCard(client, reload),
       codeCard,
       docsCard,
-      clientForm(client, (_saved, form) => { form.append(h('p', { class: 'p-notice' }, 'Enregistré ✓')); setTimeout(reload, 800) }),
       logCard,
     )
   }

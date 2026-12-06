@@ -57,7 +57,7 @@ but notified once. The portal page loads no tracking scripts.
 | Admin for Eugénie (admin.eugeniedo.com) | `src-admin/pages/index.astro` (reuses `src-portal` layout, styles, API helper) |
 | Calls to the backend | `src-portal/lib/portal-api.js` |
 | Backend (codes, sessions, files, Bigin, email, RudderStack, admin) | `supabase/functions/client-portal/index.ts` |
-| Tables + private storage bucket | `supabase/migrations/20261205000000_client_portal.sql` |
+| Tables + private storage bucket | `supabase/migrations/20261205000000_client_portal.sql`, then `20261206000000_portal_clients_from_bigin.sql` |
 | Security headers (noindex, CSP) | `public-portal/_headers` |
 
 **Sending a code.** Eugénie writes her own email with a summary of the valuation. When she
@@ -78,12 +78,16 @@ Rules: one code per client (`XXXX-XXXX-XXXX`, letters and digits that can't be m
 sees a code once, when she generates it. To re-send a code she generates a new one, and the old one
 stops working. A correct code opens a 2-hour session, and files are served through links that last
 2 minutes. After 5 wrong codes from one IP in 15 minutes, logins are paused for that IP; after 200
-wrong codes overall in 15 minutes, for everyone. The client needs to exist in Bigin already: the admin
-links each portal client to their Bigin contact (search by email or name).
+wrong codes overall in 15 minutes, for everyone. The client needs to exist in Bigin already. A new portal client
+**starts from Bigin**: Eugénie searches (name, email, phone, or the contact's Bigin link), picks the
+contact, and the first name, last name, email and phone are copied from Bigin. The server fetches
+them itself when saving, so nothing is typed by hand. She chooses only the language. "Mettre à jour
+depuis Bigin" copies them again after a change in Bigin. A Bigin contact can have only one portal client.
 
 ### Setup, once
 
-1. **Database.** Supabase → SQL Editor: run `supabase/migrations/20261205000000_client_portal.sql`.
+1. **Database.** Supabase → SQL Editor: run `supabase/migrations/20261205000000_client_portal.sql`,
+   then `supabase/migrations/20261206000000_portal_clients_from_bigin.sql`.
 2. **Eugénie's admin login.** Supabase → Authentication:
    - Users → Add user → contact@eugeniedo.com, "Auto confirm" on. She can set her own password
      afterwards with "Mot de passe oublié?".
