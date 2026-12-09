@@ -458,17 +458,23 @@ async function createInquiry(sub: Sub, p: Plan, r: Row, email: string, contactId
   return writtenId(out);
 }
 
-async function addTask(opp: Row, subject: string, details: string) {
-  const rec: Row = {
-    Subject: subject,
+// Task for the opportunity's owner. Bigin refuses $se_module "Pipelines" on tasks
+// (live test, INVALID_DATA); pipeline records are "Deals" internally. If that is refused
+// too, the task is still created, unlinked, with the client's name and email in its subject.
+async function addTask(opp: Row, subject: string, who: string, details: string, warn: string[]) {
+  const base: Row = {
     Due_Date: torontoDate(0),
     Priority: 'High',
     Description: s(details, 30000),
-    What_Id: { id: String(opp.id) },
-    $se_module: 'Pipelines',
   };
-  if (opp.Owner?.id) rec.Owner = { id: String(opp.Owner.id) };
-  await bigin('/Tasks', { method: 'POST', body: { data: [rec], trigger: ['workflow'] } });
+  if (opp.Owner?.id) base.Owner = { id: String(opp.Owner.id) };
+  const post = (rec: Row) => bigin('/Tasks', { method: 'POST', body: { data: [rec], trigger: ['workflow'] } });
+  try {
+    await post({ ...base, Subject: subject, What_Id: { id: String(opp.id) }, $se_module: 'Deals' });
+  } catch (e) {
+    warn.push(`task not linked to the opportunity: ${String(e).slice(0, 300)}`);
+    await post({ ...base, Subject: line(`${subject}: ${who}`, 250) });
+  }
 }
 
 // ── ONE ROW ─────────────────────────────────────────────────────────────────
@@ -507,7 +513,7 @@ async function syncRow(table: string, r: Row, progress: { contactId?: string; in
     const opp = open.opportunities[0];
     await addNote('Pipelines', String(opp.id), `New website form (${p.form})`, body);
     // A failed task must not fail the row: a retry would add the note again.
-    try { await addTask(opp, 'Website form from an active client', body); }
+    try { await addTask(opp, 'Website form from an active client', `${names(r, email).full} (${email})`, body, warnings); }
     catch (e) { warnings.push(`task: ${String(e).slice(0, 400)}`); }
     return done({ status: 'synced', contactId, inquiryIds: [], note: `active client: note + task on opportunity ${opp.id}` });
   }
