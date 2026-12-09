@@ -506,7 +506,9 @@ async function syncRow(table: string, r: Row, progress: { contactId?: string; in
   if (open.opportunities.length) {
     const opp = open.opportunities[0];
     await addNote('Pipelines', String(opp.id), `New website form (${p.form})`, body);
-    await addTask(opp, 'Website form from an active client', body);
+    // A failed task must not fail the row: a retry would add the note again.
+    try { await addTask(opp, 'Website form from an active client', body); }
+    catch (e) { warnings.push(`task: ${String(e).slice(0, 400)}`); }
     return done({ status: 'synced', contactId, inquiryIds: [], note: `active client: note + task on opportunity ${opp.id}` });
   }
 
