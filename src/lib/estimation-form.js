@@ -221,8 +221,7 @@ export function initEstimationForm(form, { onSuccess, redirectTo } = {}) {
       wbraid: a.wbraid || null,
       fbclid: a.fbclid || null,
     }
-    // TODO(zoho-bigin): push the lead to Bigin "Inquiries > Seller Inquiries".
-    // Not implemented yet; must run server-side (Edge Function), never here.
+    // Sent to Bigin server-side by the Edge Function sync-to-bigin (see README).
 
     btn.disabled = true
     btn.textContent = msgs.sending
