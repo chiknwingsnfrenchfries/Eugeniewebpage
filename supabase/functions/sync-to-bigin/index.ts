@@ -221,7 +221,10 @@ function pick(f: Field | undefined, value: string, warn?: string[]): string | nu
   if (!f.picklist.length) return value;
   const want = norm(value);
   const hit = f.picklist.find((p) => norm(p.actual) === want || norm(p.display) === want);
-  if (hit) return hit.actual;
+  // Send the label shown in Bigin: a renamed built-in option (e.g. Lead Source
+  // "Advertisement" renamed "Website") keeps its old actual_value, and writing that
+  // old value shows the old name on the record.
+  if (hit) return hit.display || hit.actual;
   warn?.push(`${f.label}: no option "${value}" (options: ${f.picklist.map((p) => p.actual).join(', ').slice(0, 300)})`);
   return null;
 }
