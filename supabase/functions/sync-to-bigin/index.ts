@@ -158,7 +158,7 @@ function writtenId(out: any): string {
 // ── FIELD NAMES, LOOKED UP AT RUNTIME ───────────────────────────────────────
 // Custom fields are found by their label. Cached for an hour per function instance.
 
-type Field = { api: string; type: string; picklist: string[] };
+type Field = { label: string; api: string; type: string; picklist: { actual: string; display: string }[] };
 type Meta = {
   contact: Record<string, Field | undefined>;
   pipeline: Record<string, Field | undefined>;
@@ -185,9 +185,13 @@ async function fieldsByLabel(module: string, labels: string[]): Promise<Record<s
     const f = all.find((x) => norm(x.field_label ?? '') === norm(label));
     if (!f) { console.warn(`sync-to-bigin: no field "${label}" in ${module}, skipped`); continue; }
     map[label] = {
+      label,
       api: f.api_name,
       type: f.data_type,
-      picklist: (f.pick_list_values ?? []).map((p: any) => String(p.actual_value ?? p.display_value ?? '')),
+      picklist: (f.pick_list_values ?? []).map((p: any) => ({
+        actual: String(p.actual_value ?? p.display_value ?? ''),
+        display: String(p.display_value ?? p.actual_value ?? ''),
+      })),
     };
   }
   return map;
@@ -209,11 +213,17 @@ async function meta(): Promise<Meta> {
   return m;
 }
 
-// Value for a picklist field: the existing option that matches, case-insensitively.
-function pick(f: Field | undefined, value: string): string | null {
+// Value for a picklist field: the option whose value or display name matches, ignoring
+// case, spaces and punctuation. No match: nothing is written, and the reason is added to
+// `warn` (saved in bigin_error) so a renamed option shows up instead of failing silently.
+function pick(f: Field | undefined, value: string, warn?: string[]): string | null {
   if (!f) return null;
   if (!f.picklist.length) return value;
-  return f.picklist.find((p) => p.toLowerCase() === value.toLowerCase()) ?? null;
+  const want = norm(value);
+  const hit = f.picklist.find((p) => norm(p.actual) === want || norm(p.display) === want);
+  if (hit) return hit.actual;
+  warn?.push(`${f.label}: no option "${value}" (options: ${f.picklist.map((p) => p.actual).join(', ').slice(0, 300)})`);
+  return null;
 }
 
 // ── WHAT A ROW IS ───────────────────────────────────────────────────────────
@@ -335,7 +345,7 @@ async function findContact(email: string, m: Meta): Promise<Row | null> {
 }
 
 // Creates the contact, or fills in only what is empty on the existing one.
-async function upsertContact(p: Plan, r: Row, email: string, m: Meta): Promise<string> {
+async function upsertContact(p: Plan, r: Row, email: string, m: Meta, warn: string[]): Promise<string> {
   const c = m.contact;
   const n = names(r, email);
   const want: Row = {
@@ -343,9 +353,9 @@ async function upsertContact(p: Plan, r: Row, email: string, m: Meta): Promise<s
     Last_Name: n.last,
     Mobile: line(r.phone, 30) || null,
   };
-  if (c['Contact Type']) want[c['Contact Type'].api] = pick(c['Contact Type'], 'Client');
+  if (c['Contact Type']) want[c['Contact Type'].api] = pick(c['Contact Type'], 'Client', warn);
   const lang = s(r.lang, 5).toUpperCase();
-  if (c['Preferred Language'] && lang) want[c['Preferred Language'].api] = pick(c['Preferred Language'], lang);
+  if (c['Preferred Language'] && lang) want[c['Preferred Language'].api] = pick(c['Preferred Language'], lang, warn);
 
   const existing = await findContact(email, m);
 
@@ -355,7 +365,7 @@ async function upsertContact(p: Plan, r: Row, email: string, m: Meta): Promise<s
   if (!hasUtm) for (const [label, col] of utmFields) want[c[label]!.api] = line(r[col], 255) || null;
 
   const consentField = c['Marketing Consent'];
-  const consentValue = consentField?.type === 'boolean' ? true : pick(consentField, 'Yes') ?? 'Yes';
+  const consentValue = consentField?.type === 'boolean' ? true : pick(consentField, 'Yes', warn) ?? 'Yes';
 
   if (!existing) {
     const rec: Row = { Email: email };
@@ -421,7 +431,7 @@ async function openRecords(contactId: string, m: Meta): Promise<Related> {
 
 const subName = (d: Row) => String(d.Sub_Pipeline?.name ?? d.Sub_Pipeline ?? '');
 
-async function createInquiry(sub: Sub, p: Plan, r: Row, email: string, contactId: string, m: Meta): Promise<string> {
+async function createInquiry(sub: Sub, p: Plan, r: Row, email: string, contactId: string, m: Meta, warn: string[]): Promise<string> {
   const f = m.pipeline;
   const n = names(r, email);
   const addr = p.form.startsWith('Valuation') ? propertyAddress(r) : '';
@@ -437,8 +447,8 @@ async function createInquiry(sub: Sub, p: Plan, r: Row, email: string, contactId
   const desc = description(p, r);
   if (desc) rec.Description = desc;
   const set = (label: string, v: string | null) => { if (f[label] && !isEmpty(v)) rec[f[label]!.api] = v; };
-  set('Lead Source', pick(f['Lead Source'], 'Website'));
-  set('Form', pick(f['Form'], p.form));
+  set('Lead Source', pick(f['Lead Source'], 'Website', warn));
+  set('Form', pick(f['Form'], p.form, warn));
   set('Property Address', addr || null);
   for (const [label, col] of UTM_LABELS) set(label, line(r[col], 255) || null);
   const out = await bigin('/Pipelines', { method: 'POST', body: { data: [rec], trigger: ['workflow'] } });
@@ -469,21 +479,22 @@ async function syncRow(table: string, r: Row, progress: { contactId?: string; in
   if (!p) return { status: 'skipped', inquiryIds: [], note: `unknown form (source: ${line(r.source, 60) || 'empty'})` };
 
   const m = await meta();
-  const contactId = await upsertContact(p, r, email, m);
+  const warnings: string[] = [];
+  const contactId = await upsertContact(p, r, email, m, warnings);
   progress.contactId = contactId;
   await addTags(contactId, p.tags);
-
-  const warnings: string[] = [];
+  const done = (res: Omit<Result, 'note'> & { note?: string }): Result =>
+    ({ ...res, note: [...new Set([res.note, ...warnings].filter(Boolean))].join(' | ') || undefined });
 
   if (p.contactNote) {
     if (s(r.message)) await addNote('Contacts', contactId, 'Website message (contact form)', submissionText(p, r));
-    return { status: 'synced', contactId, inquiryIds: [] };
+    return done({ status: 'synced', contactId, inquiryIds: [] });
   }
-  if (!p.subs.length) return { status: 'synced', contactId, inquiryIds: [] };
+  if (!p.subs.length) return done({ status: 'synced', contactId, inquiryIds: [] });
 
   // An earlier attempt already created the inquiries: don't create them twice.
   const earlier: string[] = Array.isArray(r.bigin_inquiry_ids) ? r.bigin_inquiry_ids.filter(Boolean) : [];
-  if (earlier.length) return { status: 'synced', contactId, inquiryIds: earlier };
+  if (earlier.length) return done({ status: 'synced', contactId, inquiryIds: earlier });
 
   const open = await openRecords(contactId, m);
   const body = submissionText(p, r);
@@ -493,7 +504,7 @@ async function syncRow(table: string, r: Row, progress: { contactId?: string; in
     const opp = open.opportunities[0];
     await addNote('Pipelines', String(opp.id), `New website form (${p.form})`, body);
     await addTask(opp, 'Website form from an active client', body);
-    return { status: 'synced', contactId, inquiryIds: [], note: `active client: note + task on opportunity ${opp.id}` };
+    return done({ status: 'synced', contactId, inquiryIds: [], note: `active client: note + task on opportunity ${opp.id}` });
   }
 
   for (const sub of p.subs) {
@@ -502,14 +513,14 @@ async function syncRow(table: string, r: Row, progress: { contactId?: string; in
       await addNote('Pipelines', String(same.id), `New website form (${p.form})`, body);
       continue;
     }
-    const id = await createInquiry(sub, p, r, email, contactId, m);
+    const id = await createInquiry(sub, p, r, email, contactId, m, warnings);
     progress.inquiryIds.push(id);
     if (p.form === 'Quiz' && quizResults(r)) {
       try { await addNote('Pipelines', id, 'Quiz results', quizResults(r)); }
       catch (e) { warnings.push(`quiz note: ${String(e).slice(0, 300)}`); }
     }
   }
-  return { status: 'synced', contactId, inquiryIds: progress.inquiryIds, note: warnings.join(' | ') || undefined };
+  return done({ status: 'synced', contactId, inquiryIds: progress.inquiryIds });
 }
 
 async function processRow(table: string, id: string) {
