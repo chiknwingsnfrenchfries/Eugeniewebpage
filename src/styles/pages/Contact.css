@@ -77,6 +77,33 @@
   font-size: 0.78rem;
   line-height: 1.6;
 }
+.form-consent a {
+  color: inherit;
+  text-decoration: underline;
+}
+.form-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: #ffffffb3;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.form-check input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--rose);
+}
+.form-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 .form-status {
   border-radius: 2px;
   padding: 12px 16px;

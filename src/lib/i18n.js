@@ -380,10 +380,17 @@ export const translations = {
     phone: { en: 'Phone', fr: 'Téléphone' },
     message: { en: 'Message (optional)', fr: 'Message (facultatif)' },
     msgPlaceholder: { en: "Tell me a bit about what you're looking for…", fr: 'Dites-moi ce que vous recherchez…' },
-    consent: {
-      en: 'By submitting this form, I agree to receive electronic messages from Eugeniedo.com. I reserve the right to withdraw my consent at any time.',
-      fr: "En soumettant ce formulaire, j'accepte de recevoir des messages électroniques de Eugeniedo.com. Je me réserve le droit de retirer mon consentement en tout temps.",
+    // Optional opt-in (not pre-checked). Only this checkbox sets Marketing Consent in Bigin.
+    optIn: {
+      en: "I'd like to receive Eugénie's market news and real estate tips.",
+      fr: "J'aimerais recevoir les nouvelles du marché et les conseils immobiliers d'Eugénie.",
     },
+    // Same wording as the valuation forms (src/lib/estimation-copy.js).
+    notice: {
+      en: 'Eugénie will contact you about your request. Your information is never sold.',
+      fr: 'Eugénie vous contactera au sujet de votre demande. Vos renseignements ne sont jamais vendus.',
+    },
+    privacy: { en: 'Privacy policy', fr: 'Politique de confidentialité' },
     submit: { en: 'Contact Me', fr: 'Me contacter' },
     sending: { en: 'Sending…', fr: 'Envoi en cours…' },
     success: { en: "✓ Message sent! I'll be in touch very soon.", fr: '✓ Message envoyé ! Je vous contacterai très bientôt.' },

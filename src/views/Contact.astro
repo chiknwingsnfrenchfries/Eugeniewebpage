@@ -1,10 +1,12 @@
 ---
 import { translations, useLang } from '../lib/i18n.js'
+import { PRIVACY_POLICY_URL } from '../lib/legal.js'
 
 const { lang } = Astro.props
 const t = useLang(lang)
 const tx = translations.contact
 const roleOpts = tx.roleOpts[lang] || tx.roleOpts.en
+const privacyHref = PRIVACY_POLICY_URL[lang] || PRIVACY_POLICY_URL.en
 ---
 <section class="contact-section">
   <div class="container">
@@ -42,7 +44,16 @@ const roleOpts = tx.roleOpts[lang] || tx.roleOpts.en
           <label for="cf-message">{t(tx.message)}</label>
           <textarea id="cf-message" name="message" placeholder={t(tx.msgPlaceholder)}></textarea>
         </div>
-        <p class="form-consent">{t(tx.consent)}</p>
+        {/* Honeypot: invisible to people and screen readers; bots fill it → nothing is saved */}
+        <div class="form-hp" aria-hidden="true">
+          <label for="cf-website">Website</label>
+          <input id="cf-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+        <label class="form-check">
+          <input type="checkbox" name="marketing_consent" />
+          <span>{t(tx.optIn)}</span>
+        </label>
+        <p class="form-consent">{t(tx.notice)} <a href={privacyHref} target="_blank" rel="noopener">{t(tx.privacy)}</a></p>
         <p class="form-status success" data-status="success" hidden>{t(tx.success)}</p>
         <p class="form-status error" data-status="error" hidden>{t(tx.error)}</p>
         <button type="submit" class="btn-primary submit-btn">{t(tx.submit)}</button>
@@ -101,6 +112,16 @@ const roleOpts = tx.roleOpts[lang] || tx.roleOpts.en
     btn.disabled = true
     btn.textContent = form.dataset.sending
     const v = (name) => form.elements[name].value.trim()
+    // Honeypot filled in: a bot. Show success, save nothing.
+    if (v('website')) {
+      form.reset()
+      show('success')
+      btn.disabled = false
+      btn.textContent = form.dataset.submit
+      return
+    }
+    // UTMs, ad click IDs and landing page (components/Attribution.astro), as on the valuation forms.
+    const a = (window.getAttribution && window.getAttribution()) || {}
     try {
       await supabaseInsert('leads', {
         role: v('role') || null,
@@ -111,6 +132,18 @@ const roleOpts = tx.roleOpts[lang] || tx.roleOpts.en
         message: v('message') || null,
         source: 'eugeniedo.com-contact',
         lang: form.dataset.lang,
+        marketing_consent: form.elements.marketing_consent.checked,
+        source_url: window.location.href,
+        landing_page: a.landing_page || window.location.pathname,
+        utm_source: a.utm_source || null,
+        utm_medium: a.utm_medium || null,
+        utm_campaign: a.utm_campaign || null,
+        utm_content: a.utm_content || null,
+        utm_term: a.utm_term || null,
+        gclid: a.gclid || null,
+        gbraid: a.gbraid || null,
+        wbraid: a.wbraid || null,
+        fbclid: a.fbclid || null,
       })
       form.reset()
       show('success')
