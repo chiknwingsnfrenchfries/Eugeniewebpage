@@ -142,6 +142,78 @@ depuis Bigin" copies them again after a change in Bigin. A Bigin contact can hav
    The admin's client page shows how the Bigin note and the email went for every event. Hover
    "erreur" to see the reason.
 
+## Website forms → Bigin
+
+Every website form is copied to **Bigin** (Zoho, Canada data center) by the Edge Function
+`sync-to-bigin`. The lead emails (`send-lead-email`) are separate and unchanged.
+
+| Form (row) | Bigin |
+|---|---|
+| Contact form, Buyer / Acheteur | Contact + Buyer inquiry |
+| Contact form, Seller / Vendeur | Contact + Seller inquiry |
+| Contact form, Buyer & Seller / Acheteur et vendeur | Contact + Buyer inquiry + Seller inquiry |
+| Contact form, Investor / Investisseur | Contact (tag `Investor`) + Buyer inquiry |
+| Contact form, Just exploring / Je me renseigne / no role | Contact + note with the message |
+| Valuation (ads page and website page) | Contact + Seller inquiry, with the property address |
+| Quiz | Contact + Buyer inquiry (question + top match) + "Quiz results" note (top 5) |
+| Newsletter (`newsletter` table) | Contact, tag `Newsletter`, Marketing Consent |
+
+- Contacts are matched by email. Only empty Bigin fields are filled in: nothing is overwritten.
+  UTMs on the contact are first-touch. Contact Type is set to `Client` only if empty. Marketing
+  Consent is set only from a ticked checkbox or a newsletter signup, never set back to false.
+- If the person has an **open inquiry** in the same sub-pipeline, a note is added to it instead of
+  a new inquiry. If they have an **open opportunity** (active client), a note and a task go on the
+  opportunity, and no inquiry is created.
+- Custom field names (UTMs, Preferred Language, Form, …) and the Inquiries pipeline id are
+  looked up in Bigin by their labels, so renaming a field's API name doesn't break the sync.
+  Renaming a field's **label** does.
+
+**How it runs.** A Postgres trigger on each insert into `leads` and `newsletter`
+(`on_lead_insert_bigin`, `on_newsletter_insert_bigin`) calls the function through `pg_net`.
+The trigger can't fail or slow down an insert. Every 10 minutes, pg_cron (`bigin-sync-retry`)
+calls it again for rows that aren't synced (at most 5 attempts, rows less than 3 days old). After
+the 5th failure, contact@eugeniedo.com gets one email with the lead and the error.
+Each row records the result:
+
+| Column | Meaning |
+|---|---|
+| `bigin_status` | empty (not tried yet), `pending` (being sent), `synced`, `skipped` (no valid email, or unknown form), `failed` |
+| `bigin_contact_id`, `bigin_inquiry_ids` | Bigin records created or matched |
+| `bigin_error` | reason for a failure or a skip, or a remark (e.g. "active client") |
+| `bigin_attempts`, `bigin_synced_at` | number of tries, time of success |
+
+To see recent failures: `select id, email, bigin_attempts, bigin_error from leads where bigin_status = 'failed' order by created_at desc;`
+To send a row again: `update leads set bigin_status = null, bigin_attempts = 0 where id = …;` (picked up within 10 minutes if less than 3 days old).
+
+| Piece | Where |
+|---|---|
+| Function | `supabase/functions/sync-to-bigin/index.ts` |
+| Columns, triggers, retry job | `supabase/migrations/20261209000000_bigin_sync.sql` |
+
+### Setup, once
+
+1. **Shared secret.** Make a random value, e.g. `openssl rand -hex 32`. It's used in steps 2 and 4.
+2. **Secrets.** Supabase → Edge Functions → Secrets → add `BIGIN_SYNC_SECRET` = the value from step 1.
+   Already set and reused: `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_ACCOUNTS_URL`,
+   `ZOHO_SYNC_REFRESH_TOKEN` (its own token, scopes `ZohoBigin.modules.ALL,ZohoBigin.settings.ALL`;
+   the access token is cached in `integration_tokens` under `zoho_sync`, separate from the
+   portal's `zoho` row), `RESEND_API_KEY`. Optional: `BIGIN_ALERT_EMAIL` (default contact@eugeniedo.com).
+3. **Edge Function.** `supabase functions deploy sync-to-bigin --no-verify-jwt`, or create the
+   function `sync-to-bigin` in the dashboard, paste `index.ts`, and turn **off** "Enforce JWT
+   verification" (the function checks the shared secret itself).
+4. **Vault.** Supabase → SQL Editor, with the value from step 1:
+   ```sql
+   select vault.create_secret('https://yxknnrkquislaixrstxl.supabase.co/functions/v1/sync-to-bigin', 'bigin_sync_url');
+   select vault.create_secret('PASTE_THE_VALUE_FROM_STEP_1', 'bigin_sync_secret');
+   ```
+5. **Database.** SQL Editor: run `supabase/migrations/20261209000000_bigin_sync.sql`. It also adds
+   `leads.matches` for the quiz, so run it before the quiz change goes live. Rows already in the
+   tables are marked `skipped` and aren't sent to Bigin.
+6. **Test** with addresses like `earperfecto+sync1@gmail.com`: each contact form role, both valuation
+   pages, the quiz, the newsletter, the same email twice (a note, no second inquiry), and an email
+   whose contact has an open opportunity (a note and a task). Check the row's `bigin_*` columns
+   and the records in Bigin, then delete the test records in Bigin.
+
 ## Run / build
 
 ```
@@ -161,7 +233,7 @@ src/lib/schema.js        structured data (RealEstateAgent) shown to search engin
 src/lib/flags.js         SHOW_REVIEWS
 src/lib/supabase.js      supabaseInsert() used by the forms (+ the project URL/key, also used by the portal)
 supabase/migrations/     SQL for the leads/newsletter tables (run in the Supabase SQL editor)
-supabase/functions/      send-lead-email and client-portal Edge Functions (deploy by pasting into Supabase)
+supabase/functions/      send-lead-email, client-portal and sync-to-bigin Edge Functions (deploy by pasting into Supabase)
 src/layouts/Base.astro   <head>, nav, footer, CSS (imported in the original cascade order)
 src/components/          Nav, Footer, Newsletter, InstagramFeed, Tracking, FadeUp
 src/views/               one file per page type (Placeholder.astro: empty privacy + terms pages)
