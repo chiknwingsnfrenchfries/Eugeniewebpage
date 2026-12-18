@@ -6,6 +6,68 @@ Prepared 2026-12-18 for acheteurs.eugeniedo.com.
 
 ---
 
+## 0. What Google Trends shows (pulled 2026-12-18)
+
+Notes on the data:
+- Region is **all of Québec**. Google Trends has no Montréal-area setting for Canada.
+- Each number is a share of the search interest of a reference term (100), over the last 12 months. These are not monthly search counts.
+- "~0" means too few searches for Trends to measure. The term isn't worthless, but it's small.
+
+### Against "courtier immobilier" = 100
+| Term | Index | What it means |
+|---|---|---|
+| maison à vendre | **560** | Huge, but people want listings (Remax, Centris) |
+| condo à vendre | **88** | Same |
+| CELIAPP | **90** | Big. Many are savers, not all buyers |
+| taxe de bienvenue | **41** | Big. **"remboursement taxe de bienvenue" is the #1 related search, up 750 %** (2026 credit) |
+| FHSA (English for CELIAPP) | 41 | English first-time buyers exist |
+| agent immobilier | 36 | Same intent as "courtier" |
+| duplex à vendre | **22** | Strong: plex buyers are real |
+| house for sale Montreal | 17.5 | English listing searches are significant |
+| jumelé à vendre | 10.5 | |
+| triplex à vendre | 7.4 | |
+| first time home buyer | 5.8 | |
+| plex à vendre | 4.4 | |
+| mise de fonds | 4.2 | |
+| **premier acheteur** | **1.8** | Almost nobody uses this phrase |
+| **premier achat** | **0.9** | Same |
+| courtier immobilier + ville (Montréal, Brossard, Longueuil, Laval, Rive-Sud), courtier acheteur, plain-pied, immeuble à revenus, nouvel arrivant | ~0 | Too small to measure |
+
+### Against "duplex à vendre" = 100 (to see smaller terms)
+| Term | Index |
+|---|---|
+| CELIAPP | 404 |
+| remboursement taxe de bienvenue | **29** |
+| maison à vendre Brossard | 8.1 |
+| premier acheteur | 8.1 |
+| **house for sale Brossard** | **5.4** (English is ~⅔ of the French volume in Brossard) |
+| courtier immobilier montreal | 1.8 |
+| first time home buyer quebec | 0.7 |
+| meilleur courtier immobilier | 0.6 |
+| condo plain-pied / maison plain-pied à vendre | ~0 |
+
+### Related searches worth knowing
+- **"courtier immobilier"**: the top related searches are **job seekers** (formation, cours, devenir courtier, OACIQ), **brands** (Remax) and other cities (Québec, Gatineau). Add these as negative keywords. Rising: "trouver un courtier immobilier", "meilleur courtier immobilier".
+- **"taxe de bienvenue"**: remboursement, calcul, Montréal, Laval, "Fréchette" (the minister; it spiked when the credit was announced). Searches jumped about 3× in **April 2026** when the credit was announced and have stayed above 2025 levels since.
+- **"duplex à vendre"**: the top variants are Laval, Montréal and Ahuntsic.
+- **"maison à vendre"** rising areas in your territory: **Vieux-Longueuil, Greenfield Park, Boucherville**, Blainville, Mascouche, Kirkland, St-Hilaire.
+- **"first time home buyer"**: Canada, Québec, the FHSA account, RRSP, programs, tax credit.
+
+### Seasonality (5-year average by month)
+- "maison à vendre" is highest from **February to April**, holds steady to October, and drops ~25 % in **November–December**.
+- CELIAPP is highest from **December to March** (contribution and tax season).
+- → Launch the buyer ads in **early January** to catch both peaks.
+
+### What changes because of the Trends data
+1. **The first-time buyer page should be built around the money, not the label.** Make the title and ads about "Remboursement de la taxe de bienvenue (jusqu'à 5 875 $) + CELIAPP + RAP". "Premier acheteur" can appear in the text, but not as the main keyword.
+2. **Plex moves up to priority 1–2.** "duplex à vendre" is 12× "premier acheteur".
+3. **The downsizing/retiree page gets very few Google searches.** Build it later, and promote it with Facebook/Meta ads (targeting by age) or mailers rather than Google search.
+4. **Generic broker searches are polluted by job seekers and brands.** Use a strict negative-keyword list, and bid more on "meilleur / trouver un courtier immobilier".
+5. **English matters, especially in Brossard.** Make each page bilingual.
+6. Searches for broker + city are too small to measure in Trends. Check them in Keyword Planner before you build city-specific ad groups.
+
+---
+
 ## 1. Recommended structure
 
 | Page | Why | Priority |
@@ -13,7 +75,7 @@ Prepared 2026-12-18 for acheteurs.eugeniedo.com.
 | **General buyer page**: "Acheter une propriété dans le Grand Montréal avec une courtière qui vous représente" | Catches "courtier acheteur", "acheter maison Rive-Sud", etc. It also catches every searcher who doesn't fit a segment page. | 1 |
 | **Premier achat / first-time buyers** | Most searches, clearest need, and new 2026 money to talk about (welcome-tax credit up to $5,875, CELIAPP, RAP $60k). | 1 |
 | **Nouveaux arrivants / newcomers** | Large group in Brossard, the South Shore and Saint-Laurent. They search in English (and Mandarin, Arabic, Spanish). Few competitors answer them well. | 2 |
-| **Plex / investors** | "duplex à vendre", "triplex Montréal" get real volume, and plex buyers are serious, high-value clients. | 2 |
+| **Plex / investors** | "duplex à vendre" is 12× "premier acheteur" in Google Trends, and plex buyers are serious, high-value clients. | 1–2 |
 | **Downsizing / retirees** (sell AND buy on one page) | See below: retirees rarely search as "buyers". | 3 |
 
 ### Should you make a separate page for retirees?
